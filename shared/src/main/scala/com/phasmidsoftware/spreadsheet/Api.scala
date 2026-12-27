@@ -1,0 +1,43 @@
+package com.phasmidsoftware.spreadsheet
+
+import zio.json.{DeriveJsonCodec, JsonCodec}
+
+/**
+  * The messages exchanged between the browser and the spreadsheet server, as JSON.
+  *
+  * Cells are named as in a spreadsheet ("A1"), so the browser never needs Number.
+  */
+object Api:
+  /**
+    * The base path of the server's API.
+    */
+  val prefix: String = "api"
+
+  /**
+    * One non-empty cell, as the browser shows it.
+    *
+    * @param ref     the cell's name, e.g. "A1".
+    * @param input   what the user typed, e.g. "\\pi/2".
+    * @param display the value as Number renders it, e.g. "½𝛑", or empty if `error` is set.
+    * @param error   why `input` could not be parsed, if it could not.
+    */
+  final case class CellView(ref: String, input: String, display: String, error: Option[String])
+
+  object CellView:
+    given JsonCodec[CellView] = DeriveJsonCodec.gen
+
+  /**
+    * The whole spreadsheet: its non-empty cells, in row then column order.
+    */
+  final case class SheetView(cells: List[CellView])
+
+  object SheetView:
+    given JsonCodec[SheetView] = DeriveJsonCodec.gen
+
+  /**
+    * A request to set one cell's input. An empty (or blank) input clears the cell.
+    */
+  final case class CellUpdate(input: String)
+
+  object CellUpdate:
+    given JsonCodec[CellUpdate] = DeriveJsonCodec.gen
