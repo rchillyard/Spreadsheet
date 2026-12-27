@@ -1,7 +1,8 @@
 # Spreadsheet
 
 A spreadsheet whose cells are evaluated exactly with [Number](https://github.com/rchillyard/Number):
-type `1/3 + 1/6` and the cell shows `½`; type `\pi/2` and it shows `½𝛑`.
+type `1/3 + 1/6` and the cell shows `½`; type `pi/2` and it shows `½𝛑`. Formulas can refer to
+other cells, and stay exact through them: with `1/3` in A1, `pi * A1` shows `⅓𝛑`.
 
 ## Running it
 
@@ -12,8 +13,20 @@ sbt spreadsheetJVM/run
 Then open http://localhost:8080. Set `PORT` to listen somewhere else.
 
 Click a cell, type into the formula bar, and press Enter (to move down) or Tab (to move right).
-Escape abandons the edit. Cells use Number's expression syntax, the same as its `math` interpolator:
-`1/3`, `2^10`, `\pi/2`, `\sqrt{2}`, `\frac{22}{7}`.
+Escape abandons the edit.
+
+## Formulas
+
+Cells use Number's plain syntax: `1/3`, `2^10`, `pi/2`, `sqrt(2)`, `22/7`, `2 * (pi + 1)^2`.
+A formula can refer to other cells by name, as in `A1 * 3` or `sqrt(A2 * 2)`.
+
+- Every cell is evaluated again whenever the sheet is shown, so changing a cell updates every cell that
+  refers to it.
+- An empty cell counts as 0.
+- A cell that refers to a cell with an error shows which one ("refers to A1, which can't be evaluated").
+- A circular reference is reported on every cell on the loop ("circular reference: A1 → B1 → A1"),
+  rather than evaluated forever.
+- References to other sheets, such as `Sheet2!A1`, are read but not supported yet.
 
 ## Structure
 
@@ -40,7 +53,17 @@ sbt test
 
 runs the JVM tests and the Scala.js tests (the `shared` tests run on both).
 
+## Number version
+
+Cell references need Number 1.15.3 ([rchillyard/Number#1037](https://github.com/rchillyard/Number/issues/1037)).
+Until that is released, the build uses `1.15.3-external-SNAPSHOT`, a local build of Number's
+`feature/1037-external-reference` branch. To make it, in a clone of that branch:
+
+```
+sbt 'set ThisBuild / version := "1.15.3-external-SNAPSHOT"' publishLocal
+```
+
 ## Not yet
 
-Cells can't refer to other cells yet: that needs a variable expression type in Number
-([rchillyard/Number#1037](https://github.com/rchillyard/Number/issues/1037)).
+- Saving: the sheet lives in the server's memory.
+- Other sheets, ranges such as `A1:A10`, and functions over them such as `SUM`.

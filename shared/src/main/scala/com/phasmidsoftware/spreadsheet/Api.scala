@@ -17,7 +17,7 @@ object Api:
     * One non-empty cell, as the browser shows it.
     *
     * @param ref     the cell's name, e.g. "A1".
-    * @param input   what the user typed, e.g. "\\pi/2".
+    * @param input   what the user typed, e.g. "pi/2" or "A1 * 2".
     * @param display the value as Number renders it, e.g. "½𝛑", or empty if `error` is set.
     * @param error   why `input` could not be parsed, if it could not.
     */

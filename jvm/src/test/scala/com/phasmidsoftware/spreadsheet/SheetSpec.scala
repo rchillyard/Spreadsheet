@@ -4,61 +4,112 @@
 package com.phasmidsoftware.spreadsheet
 
 import com.phasmidsoftware.spreadsheet.Api.{CellView, SheetView}
+import org.scalatest.concurrent.TimeLimits.failAfter
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import org.scalatest.time.SpanSugar.convertIntToGrainOfTime
 
 class SheetSpec extends AnyFlatSpec with Matchers {
+
+  /**
+    * A sheet with the given cells set, in order.
+    */
+  private def sheet(cells: (String, String)*): Sheet =
+    cells.foldLeft(Sheet.empty) { case (s, (ref, input)) => s.updated(CellRef(ref), input) }
+
+  private def display(s: Sheet, ref: String): String = s.cell(CellRef(ref)).display
+
+  private def error(s: Sheet, ref: String): Option[String] = s.cell(CellRef(ref)).error
 
   behavior of "Sheet.evaluate"
 
   it should "keep values exact" in {
     Sheet.evaluate("42").map(_.render) shouldBe Right("42")
     Sheet.evaluate("1/3 + 1/6").map(_.render) shouldBe Right("½")
-    Sheet.evaluate("""\pi/2""").map(_.render) shouldBe Right("½𝛑")
-    Sheet.evaluate("""\sqrt{2}^2""").map(_.render) shouldBe Right("2")
-    Sheet.evaluate("""\frac{1}{3}""").map(_.render) shouldBe Right("⅓")
+    Sheet.evaluate("pi/2").map(_.render) shouldBe Right("½𝛑")
+    Sheet.evaluate("sqrt(2)").map(_.render) shouldBe Right("√2")
+    Sheet.evaluate("sqrt(2)^2").map(_.render) shouldBe Right("2")
+    Sheet.evaluate("22/7").map(_.render) shouldBe Right("22/7")
   }
   it should "report input it can't parse" in {
     Sheet.evaluate("1 +").isLeft shouldBe true
     Sheet.evaluate("hello").isLeft shouldBe true
   }
+  it should "report a reference to another sheet" in {
+    Sheet.evaluate("Sheet2!A1") shouldBe Left("other sheets aren't supported yet: Sheet2!A1")
+  }
 
   behavior of "Sheet"
 
   private val a1 = CellRef("A1")
-  private val b2 = CellRef("B2")
 
   it should "start empty" in {
     Sheet.empty.view shouldBe SheetView(Nil)
     Sheet.empty.spreadsheet.render shouldBe ""
   }
   it should "evaluate a cell and keep what was typed" in {
-    val sheet = Sheet.empty.updated(a1, """  \pi/2 """)
-    sheet.view shouldBe SheetView(List(CellView("A1", """\pi/2""", "½𝛑", None)))
+    Sheet.empty.updated(a1, "  pi/2 ").view shouldBe SheetView(List(CellView("A1", "pi/2", "½𝛑", None)))
   }
   it should "keep a cell that can't be parsed, with its error" in {
-    val view = Sheet.empty.updated(a1, "1 +").cell(a1)
+    val view = sheet("A1" -> "1 +").cell(a1)
     view.input shouldBe "1 +"
     view.display shouldBe ""
     view.error shouldBe defined
   }
   it should "replace a cell's value or error" in {
-    val bad = Sheet.empty.updated(a1, "1 +")
-    val good = bad.updated(a1, "1/3")
-    good.cell(a1) shouldBe CellView("A1", "1/3", "⅓", None)
-    good.updated(a1, "1 +").cell(a1).error shouldBe defined
-    good.updated(a1, "1 +").spreadsheet.render shouldBe ""
+    sheet("A1" -> "1 +", "A1" -> "1/3").cell(a1) shouldBe CellView("A1", "1/3", "⅓", None)
+    error(sheet("A1" -> "1/3", "A1" -> "1 +"), "A1") shouldBe defined
   }
   it should "clear a cell given blank input" in {
-    Sheet.empty.updated(a1, "1").updated(a1, "   ").view shouldBe SheetView(Nil)
+    sheet("A1" -> "1", "A1" -> "   ").view shouldBe SheetView(Nil)
   }
   it should "list cells in row then column order" in {
-    val sheet = Sheet.empty.updated(b2, "2").updated(CellRef("C1"), "3").updated(a1, "1")
-    sheet.view.cells.map(_.ref) shouldBe List("A1", "C1", "B2")
+    sheet("B2" -> "2", "C1" -> "3", "A1" -> "1").view.cells.map(_.ref) shouldBe List("A1", "C1", "B2")
   }
-  it should "render evaluated cells as text" in {
-    val sheet = Sheet.empty.updated(a1, "1/3").updated(b2, """\sqrt{2}""")
-    sheet.spreadsheet.render shouldBe
+
+  behavior of "Sheet with references"
+
+  it should "evaluate a formula that refers to other cells, exactly" in {
+    val s = sheet("A1" -> "1/3", "A2" -> "A1 * 3", "B1" -> "pi * A1", "B2" -> "sqrt(A2 * 2)")
+    display(s, "A2") shouldBe "1"
+    display(s, "B1") shouldBe "⅓𝛑"
+    display(s, "B2") shouldBe "√2"
+  }
+  it should "follow a chain of references, whatever order the cells were set in" in {
+    val s = sheet("C1" -> "B1 + 1", "B1" -> "A1 * 2", "A1" -> "5")
+    display(s, "C1") shouldBe "11"
+  }
+  it should "recalculate the cells that refer to a cell when it changes" in {
+    val s = sheet("A1" -> "2", "B1" -> "A1^2")
+    display(s, "B1") shouldBe "4"
+    display(s.updated(a1, "1/2"), "B1") shouldBe "¼"
+  }
+  it should "count an empty cell as 0" in {
+    display(sheet("A1" -> "Z99 + 1"), "A1") shouldBe "1"
+    display(sheet("A1" -> "B1 + 1", "B1" -> "7", "B1" -> ""), "A1") shouldBe "1"
+  }
+  it should "report a cell that refers to a cell with an error" in {
+    val s = sheet("A1" -> "1 +", "A2" -> "A1 + 1", "A3" -> "A2 * 2")
+    error(s, "A2") shouldBe Some("refers to A1, which can't be evaluated")
+    error(s, "A3") shouldBe Some("refers to A2, which can't be evaluated")
+  }
+  it should "report each cell on a circular reference, and stop" in {
+    failAfter(10.seconds) {
+      val s = sheet("A1" -> "B1 + 1", "B1" -> "C1 + 1", "C1" -> "A1 + 1", "D1" -> "D1 * 2", "E1" -> "B1 + 1")
+      error(s, "A1") shouldBe Some("circular reference: A1 → B1 → C1 → A1")
+      error(s, "B1") shouldBe Some("circular reference: B1 → C1 → A1 → B1")
+      error(s, "C1") shouldBe Some("circular reference: C1 → A1 → B1 → C1")
+      error(s, "D1") shouldBe Some("circular reference: D1 → D1")
+      error(s, "E1") shouldBe Some("refers to B1, which can't be evaluated")
+    }
+  }
+  it should "evaluate again once a circular reference is broken" in {
+    val s = sheet("A1" -> "B1 + 1", "B1" -> "A1 + 1")
+    display(s.updated(CellRef("B1"), "10"), "A1") shouldBe "11"
+  }
+  it should "render evaluated cells as text, leaving out cells with errors" in {
+    val s = sheet("A1" -> "1/3", "B2" -> "sqrt(2)", "B1" -> "1 +")
+    s.spreadsheet.render shouldBe
       """   A   B
         |1  ⅓
         |2     √2""".stripMargin

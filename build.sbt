@@ -16,7 +16,9 @@ ThisBuild / scalaVersion := "3.9.0" // the current LTS
 
 ThisBuild / scalacOptions ++= Seq("-encoding", "UTF-8", "-unchecked", "-deprecation")
 
-val numberVersion = "1.15.2"
+// NOTE cell references need Number 1.15.3 (#1037). Until it is released, this is a local build of the
+// feature/1037-external-reference branch, published with: sbt 'set ThisBuild / version := "1.15.3-external-SNAPSHOT"' publishLocal
+val numberVersion = "1.15.3-external-SNAPSHOT"
 val zioHttpVersion = "3.12.1"
 val zioJsonVersion = "1.1.3"
 val laminarVersion = "17.2.1"

@@ -46,7 +46,7 @@ object Main:
 
   private def formulaInput: Input =
     input(
-      placeholder("""A number or expression, e.g. 1/3 or \pi/2. Enter to save."""),
+      placeholder("A number or formula, e.g. 1/3, pi/2 or A1 * 2. Enter to save."),
       controlled(value <-- draft.signal, onInput.mapToValue --> draft.writer),
       onKeyDown --> { e =>
         e.key match {
@@ -63,7 +63,7 @@ object Main:
       problem.signal.combineWith(selected.signal, cells.signal).map { (p, ref, cs) =>
         p.map(Left(_))
           .orElse(cs.get(ref.name).flatMap(_.error).map(e => Left(s"${ref.name}: $e")))
-          .getOrElse(Right("""Numbers stay exact where Number can keep them so: try 1/3 + 1/6, \sqrt{2}, or \pi/2."""))
+          .getOrElse(Right("Values stay exact where Number can keep them so: try 1/3 + 1/6, sqrt(2) or pi/2, and refer to other cells, as in A1 + B2."))
       }
     div(cls("message"), cls("error") <-- message.map(_.isLeft), child.text <-- message.map(_.merge))
 
