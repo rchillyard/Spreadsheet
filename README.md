@@ -57,16 +57,6 @@ sbt test
 
 runs the JVM tests and the Scala.js tests (the `shared` tests run on both).
 
-## Number version
-
-Cell references need Number 1.15.3 ([rchillyard/Number#1037](https://github.com/rchillyard/Number/issues/1037)).
-Until that is released, the build uses `1.15.3-external-SNAPSHOT`, a local build of Number's
-`feature/1037-external-reference` branch. To make it, in a clone of that branch:
-
-```
-sbt 'set ThisBuild / version := "1.15.3-external-SNAPSHOT"' publishLocal
-```
-
 ## Not yet
 
 - Saving: the sheet lives in the server's memory.

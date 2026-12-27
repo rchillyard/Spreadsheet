@@ -35,20 +35,6 @@ jobs:
             # fallback to using the latest cache if no exact match is found
             - v1-dependencies-
 
-      # TEMPORARY, until Number 1.15.3 is released. Cell references need Number's #1037 branch, which is
-      # not published, so build.sbt names 1.15.3-external-SNAPSHOT and this step builds it from that
-      # branch into the local Ivy repository. It does nothing once build.sbt names a released version;
-      # delete it then.
-      - run:
-          name: Build the unreleased Number snapshot (temporary)
-          command: |
-            if grep -q 'numberVersion = "1.15.3-external-SNAPSHOT"' build.sbt; then
-              git clone --depth 1 --branch feature/1037-external-reference https://github.com/rchillyard/Number.git ~/number
-              cd ~/number && cat /dev/null | sbt 'set ThisBuild / version := "1.15.3-external-SNAPSHOT"' 'set ThisBuild / Compile / packageDoc / publishArtifact := false' publishLocal
-            else
-              echo "build.sbt doesn't use the Number snapshot, so there's nothing to build: this step can be deleted"
-            fi
-
       - run:
           name: Compile
           command: cat /dev/null | sbt Test/compile
