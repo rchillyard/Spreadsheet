@@ -1,0 +1,112 @@
+# CircleCI configuration for Spreadsheet (the standard Phasmid template, adapted for a JVM and Scala.js cross-build)
+#
+# Check https://circleci.com/docs/configuration-reference/ for more details
+#
+version: 2.1
+
+jobs:
+  build:
+    docker:
+      # The -node variant, because the Scala.js tests run on Node.js. cimg/openjdk ships Maven and
+      # Gradle but not sbt, so sbt is installed below.
+      - image: cimg/openjdk:21.0-node
+
+    working_directory: ~/repo
+
+    environment:
+      # Customize the JVM maximum heap limit
+      JVM_OPTS: -Xmx3200m
+      TERM: dumb
+
+    steps:
+      - checkout
+
+      - run:
+          name: Install sbt (version pinned in project/build.properties)
+          command: |
+            SBT_VERSION=$(sed -n 's/^sbt.version=//p' project/build.properties)
+            curl -fsSL --retry 3 "https://github.com/sbt/sbt/releases/download/v${SBT_VERSION}/sbt-${SBT_VERSION}.tgz" | tar -xz -C ~
+            echo 'export PATH="$HOME/sbt/bin:$PATH"' >> "$BASH_ENV"
+
+      # Download and cache dependencies
+      - restore_cache:
+          keys:
+            - v1-dependencies-{{ checksum "build.sbt" }}-{{ checksum "project/build.properties" }}-{{ checksum "project/plugins.sbt" }}
+            # fallback to using the latest cache if no exact match is found
+            - v1-dependencies-
+
+      # TEMPORARY, until Number 1.15.3 is released. Cell references need Number's #1037 branch, which is
+      # not published, so build.sbt names 1.15.3-external-SNAPSHOT and this step builds it from that
+      # branch into the local Ivy repository. It does nothing once build.sbt names a released version;
+      # delete it then.
+      - run:
+          name: Build the unreleased Number snapshot (temporary)
+          command: |
+            if grep -q 'numberVersion = "1.15.3-external-SNAPSHOT"' build.sbt; then
+              git clone --depth 1 --branch feature/1037-external-reference https://github.com/rchillyard/Number.git ~/number
+              cd ~/number && cat /dev/null | sbt 'set ThisBuild / version := "1.15.3-external-SNAPSHOT"' 'set ThisBuild / Compile / packageDoc / publishArtifact := false' publishLocal
+            else
+              echo "build.sbt doesn't use the Number snapshot, so there's nothing to build: this step can be deleted"
+            fi
+
+      - run:
+          name: Compile
+          command: cat /dev/null | sbt Test/compile
+
+      - save_cache:
+          paths:
+            - ~/.ivy2/cache
+            - ~/.sbt
+            - ~/.cache/coursier
+          key: v1-dependencies-{{ checksum "build.sbt" }}-{{ checksum "project/build.properties" }}-{{ checksum "project/plugins.sbt" }}
+
+      # Runs the JVM tests and the Scala.js tests (the shared tests run on both).
+      - run:
+          name: Test
+          command: cat /dev/null | sbt test
+
+      # Generate Scaladoc (catches doc warnings)
+      - run:
+          name: Doc
+          command: cat /dev/null | sbt doc
+
+      # Collect test results from both platforms
+      - run:
+          name: Aggregate test results
+          command: |
+            mkdir -p target/test-reports
+            find . -path '*/target/test-reports/*' -name '*.xml' -exec cp {} target/test-reports/ \;
+          when: always
+
+      - store_test_results:
+          path: target/test-reports
+
+      # Coverage, reported but not enforced. It starts with clean, because the earlier steps' classes aren't
+      # instrumented. Only the JVM module is measured, so coverage is switched on for it alone: the plain
+      # `coverage` command would instrument the Scala.js module too, which then fails to link. The Scala.js
+      # module's tests are the shared ones, which the JVM tests already run.
+      - run:
+          name: Coverage
+          command: cat /dev/null | sbt clean "set spreadsheetJVM / coverageEnabled := true" spreadsheetJVM/test spreadsheetJVM/coverageReport
+
+      - store_artifacts:
+          path: jvm/target/scala-3.9.0/scoverage-report
+          destination: coverage
+
+      # Send coverage to Codacy. The account API token, CODACY_API_TOKEN, comes from the "codacy" context in CircleCI; without it the step does nothing.
+      - run:
+          name: Upload coverage to Codacy
+          command: |
+            if [ -n "${CODACY_API_TOKEN:-}" ]; then
+              export CODACY_ORGANIZATION_PROVIDER=gh CODACY_USERNAME=rchillyard CODACY_PROJECT_NAME=Spreadsheet
+              bash <(curl -Ls https://coverage.codacy.com/get.sh) report -r jvm/target/scala-3.9.0/coverage-report/cobertura.xml || echo "The upload to Codacy failed (coverage isn't enforced, so the build carries on)"
+            else
+              echo "CODACY_API_TOKEN isn't in the codacy context, so coverage isn't sent to Codacy"
+            fi
+
+workflows:
+  build:
+    jobs:
+      - build:
+          # The codacy context holds CODACY_API_TOKEN, for the coverage upload
+          context: codacy

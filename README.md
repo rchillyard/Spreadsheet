@@ -1,5 +1,7 @@
 # Spreadsheet
 
+[![CircleCI](https://dl.circleci.com/status-badge/img/gh/rchillyard/Spreadsheet/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/gh/rchillyard/Spreadsheet/tree/main)
+
 A spreadsheet whose cells are evaluated exactly with [Number](https://github.com/rchillyard/Number):
 type `1/3 + 1/6` and the cell shows `½`; type `pi/2` and it shows `½𝛑`. Formulas can refer to
 other cells, and stay exact through them: with `1/3` in A1, `pi * A1` shows `⅓𝛑`.

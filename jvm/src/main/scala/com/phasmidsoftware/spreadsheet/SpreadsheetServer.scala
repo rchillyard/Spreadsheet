@@ -10,8 +10,8 @@ import zio.json.*
   * and serves the browser UI.
   *
   *  - `GET /` serves the UI (index.html, then main.js).
-  *  - `GET /api/sheet` returns the whole sheet as a [[SheetView]].
-  *  - `PUT /api/cells/A1` with a [[CellUpdate]] sets cell A1 and returns the whole sheet.
+  *  - `GET /api/sheet` returns the whole sheet as a [[Api.SheetView]].
+  *  - `PUT /api/cells/A1` with a [[Api.CellUpdate]] sets cell A1 and returns the whole sheet.
   *
   * It listens on port 8080, or on `$PORT` if that is set.
   */

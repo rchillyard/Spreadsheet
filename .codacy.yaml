@@ -1,0 +1,12 @@
+---
+# project/ is the sbt build definition: Scala 2.12 plugin code compiled by sbt itself, not application
+# source, and it is held to the build's conventions rather than the application's. Excluding it is the
+# only way to tell Codacy that -- there is no per-file suppression.
+exclude_paths:
+  - "project/**"
+
+engines:
+  scalameta-pro:
+    exclude_paths:
+      - "**/src/test/**"
+      - "**/*Spec.scala"
