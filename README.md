@@ -1,5 +1,7 @@
 # Spreadsheet
 
+[![Codacy Badge](https://app.codacy.com/project/badge/Grade/315f185115054f2ba18985d557650e2c)](https://app.codacy.com/gh/rchillyard/Spreadsheet/dashboard)
+[![Codacy Coverage](https://app.codacy.com/project/badge/Coverage/315f185115054f2ba18985d557650e2c)](https://app.codacy.com/gh/rchillyard/Spreadsheet/dashboard)
 [![CircleCI](https://dl.circleci.com/status-badge/img/gh/rchillyard/Spreadsheet/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/gh/rchillyard/Spreadsheet/tree/main)
 
 A spreadsheet whose cells are evaluated exactly with [Number](https://github.com/rchillyard/Number):
