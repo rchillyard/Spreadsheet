@@ -27,9 +27,12 @@ object Api:
     given JsonCodec[CellView] = DeriveJsonCodec.gen
 
   /**
-    * The whole spreadsheet: its name and its non-empty cells, in row then column order.
+    * The whole spreadsheet: its name, its non-empty cells in row then column order, and its formats
+    * and column widths.
+    *
+    * Each cell's `display` already has its format and its column's width applied.
     */
-  final case class SheetView(name: String, cells: List[CellView])
+  final case class SheetView(name: String, cells: List[CellView], formatting: Formatting = Formatting.empty)
 
   object SheetView:
     given JsonCodec[SheetView] = DeriveJsonCodec.gen
@@ -41,3 +44,19 @@ object Api:
 
   object CellUpdate:
     given JsonCodec[CellUpdate] = DeriveJsonCodec.gen
+
+  /**
+    * A request to apply a format to a range of cells. The settings it leaves unset are not changed.
+    */
+  final case class FormatUpdate(range: CellRange, format: Format)
+
+  object FormatUpdate:
+    given JsonCodec[FormatUpdate] = DeriveJsonCodec.gen
+
+  /**
+    * A request to set a column's width, in characters, or, for `None`, to let it fit its contents.
+    */
+  final case class WidthUpdate(width: Option[Int])
+
+  object WidthUpdate:
+    given JsonCodec[WidthUpdate] = DeriveJsonCodec.gen

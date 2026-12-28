@@ -137,6 +137,17 @@ class SheetSpec extends AnyFlatSpec with Matchers {
     t.cell(CellRef("C1")).error shouldBe None
     t.updated(CellRef("C1"), "Sheet1!A1").cell(CellRef("C1")).error shouldBe Some("other sheets aren't supported yet: Sheet1!A1")
   }
+  it should "show each cell in its format and its column's width" in {
+    val s = sheet("A1" -> "1/3", "B1" -> "A1 * 3/2", "B2" -> "pi/2")
+      .formatted(CellRange("B:B"), Format(style = Some(FractionStyle.Fraction), vulgar = Some(false)))
+      .formatted(CellRange("B2"), Format(decimal = Some(true)))
+      .withWidth(Column("B"), Some(6))
+    display(s, "A1") shouldBe "⅓"
+    display(s, "B1") shouldBe "1/2"
+    display(s, "B2") shouldBe "1.571*"
+    s.view.formatting shouldBe s.formatting
+    s.withWidth(Column("B"), None).updated(CellRef("B2"), "pi/2").cell(CellRef("B2")).display shouldBe "1.570796326794897≈"
+  }
   it should "find a cycle through a reference that names this sheet" in {
     val s = sheet("A1" -> "Sheet1!B1", "B1" -> "A1")
     s.cell(a1).error shouldBe Some("circular reference: A1 → B1 → A1")

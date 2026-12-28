@@ -1,0 +1,91 @@
+/*
+ * Copyright (c) 2026. Phasmid Software
+ */
+package com.phasmidsoftware.spreadsheet
+
+import com.phasmidsoftware.spreadsheet.FractionStyle.{Auto, Decimal, Fraction}
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import zio.json.*
+
+class FormatSpec extends AnyFlatSpec with Matchers {
+
+  private val decimal = Format(decimal = Some(true))
+  private val fraction = Format(style = Some(Fraction))
+  private val noGlyphs = Format(vulgar = Some(false))
+
+  behavior of "Format"
+
+  it should "take what it leaves unset from the format under it" in {
+    decimal.over(fraction) shouldBe Format(Some(true), Some(Fraction), None)
+    Format(style = Some(Decimal)).over(fraction) shouldBe Format(style = Some(Decimal))
+    Format.empty.over(Format.default) shouldBe Format.default
+  }
+  it should "hide a format whose settings it all sets" in {
+    Format(Some(true), Some(Auto), None).hides(decimal) shouldBe true
+    Format(Some(true), Some(Auto), None).hides(noGlyphs) shouldBe false
+    Format.empty.hides(Format.empty) shouldBe true
+  }
+  it should "be written in JSON with its style in lower case" in {
+    Format(Some(true), Some(Fraction), None).toJson shouldBe """{"decimal":true,"style":"fraction"}"""
+    """{"style":"DECIMAL"}""".fromJson[Format] shouldBe Right(Format(style = Some(Decimal)))
+    """{"style":"roman"}""".fromJson[Format].isLeft shouldBe true
+  }
+
+  behavior of "Formatting"
+
+  private val b3 = CellRef("B3")
+
+  it should "give an unformatted cell no settings" in {
+    Formatting.empty.formatOf(b3) shouldBe Format.empty
+  }
+  it should "take each setting from the last rule that covers the cell and sets it" in {
+    val f = Formatting.empty.applied(CellRange("B:B"), decimal).applied(CellRange("3:3"), fraction).applied(CellRange("A1:C5"), noGlyphs)
+    f.formatOf(b3) shouldBe Format(Some(true), Some(Fraction), Some(false))
+    f.formatOf(CellRef("B9")) shouldBe decimal
+    f.formatOf(CellRef("D3")) shouldBe fraction
+  }
+  it should "let a later rule override an earlier one, whatever their shapes" in {
+    val f = Formatting.empty.applied(b3.asRange, decimal).applied(CellRange("B:B"), Format(decimal = Some(false)))
+    f.formatOf(b3).decimal shouldBe Some(false)
+  }
+  it should "drop a rule that a later one hides" in {
+    val f = Formatting.empty.applied(CellRange("B2:C3"), decimal).applied(CellRange("B:C"), Format(decimal = Some(false), style = Some(Auto)))
+    f.rules.map(_.range.name) shouldBe List("B:C")
+  }
+  it should "keep a rule that a later one hides only in part" in {
+    Formatting.empty.applied(CellRange("B2:C3"), decimal).applied(CellRange("B2"), decimal).rules.size shouldBe 2
+    Formatting.empty.applied(CellRange("B2"), Format(Some(true), Some(Fraction))).applied(CellRange("B:B"), decimal).rules.size shouldBe 2
+  }
+  it should "ignore an empty format" in {
+    Formatting.empty.applied(CellRange("B:B"), Format.empty) shouldBe Formatting.empty
+  }
+  it should "clear the formats of a range" in {
+    val f = Formatting.empty.applied(CellRange("B2:C3"), decimal)
+    f.cleared(CellRange("A1:D4")) shouldBe Formatting.empty
+  }
+  it should "clear part of a rule by setting the defaults over it" in {
+    val f = Formatting.empty.applied(CellRange("B:B"), decimal).cleared(b3.asRange)
+    f.formatOf(b3) shouldBe Format.default
+    f.formatOf(CellRef("B4")) shouldBe decimal
+  }
+  it should "set and unset a column's width" in {
+    val f = Formatting.empty.withWidth(Column("B"), Some(12))
+    f.widthOf(Column("B")) shouldBe Some(12)
+    f.widthOf(Column("C")) shouldBe None
+    f.withWidth(Column("B"), None) shouldBe Formatting.empty
+    an[IllegalArgumentException] should be thrownBy f.withWidth(Column("B"), Some(0))
+    an[IllegalArgumentException] should be thrownBy f.withWidth(Column("B"), Some(Formatting.maxWidth + 1))
+  }
+  it should "be written in JSON with widths keyed by column name" in {
+    val f = Formatting.empty.applied(CellRange("B:B"), decimal).withWidth(Column("AA"), Some(8))
+    f.toJson shouldBe """{"rules":[{"range":"B:B","format":{"decimal":true}}],"widths":{"AA":8}}"""
+    f.toJson.fromJson[Formatting] shouldBe Right(f)
+  }
+  it should "reject a bad column or width in JSON" in {
+    """{"rules":[],"widths":{"A1":8}}""".fromJson[Formatting].isLeft shouldBe true
+    """{"rules":[],"widths":{"A":0}}""".fromJson[Formatting].isLeft shouldBe true
+  }
+
+  extension (ref: CellRef) private def asRange: CellRange = CellRange.cell(ref)
+}

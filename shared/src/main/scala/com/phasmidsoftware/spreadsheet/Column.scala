@@ -40,6 +40,11 @@ object Column:
   }
 
   /**
+    * Decode a column name such as "A" or "AB", or `None` if it is not a valid column name.
+    */
+  def parse(name: String): Option[Column] = Option.when(regex.matches(name))(apply(name))
+
+  /**
     * The column with the given number.
     *
     * @param index the column number, in range `1 .. size`.

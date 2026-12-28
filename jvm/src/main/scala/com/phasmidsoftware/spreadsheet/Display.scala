@@ -1,0 +1,50 @@
+package com.phasmidsoftware.spreadsheet
+
+import com.phasmidsoftware.number.algebra.eager.Eager
+import com.phasmidsoftware.number.core.inner.{Notation, RationalStyle}
+
+/**
+  * How a cell's value is shown, given its format and its column's width.
+  *
+  * Number offers two ways to render a value, and they don't combine: `renderInStyle` chooses how a
+  * fraction is written, and `render(width, decimal)` fits a value into a number of characters, showing
+  * `###` where it can't. So a cell is rendered in its style first, and if that doesn't fit its column,
+  * with `render(width, decimal)`, which uses Number's default style.
+  */
+object Display:
+  /**
+    * The width a decimal is given in a column that has no width of its own: enough for a `Double`.
+    */
+  val decimalWidth: Int = 20
+
+  /**
+    * The value `v` as a cell with format `format` shows it, in at most `width` characters if a width is given.
+    */
+  def apply(v: Eager, format: Format, width: Option[Int]): String =
+    if format.decimal.contains(true) then v.render(width.getOrElse(decimalWidth), true)
+    else
+      val styled = inStyle(v, format)
+      width match {
+        case Some(w) if length(styled) > w => v.render(w, false)
+        case _ => styled
+      }
+
+  /**
+    * The value `v` with the fraction style and glyphs of `format`, or as Number renders it if `format`
+    * sets neither.
+    */
+  def inStyle(v: Eager, format: Format): String =
+    if format.style.isEmpty && format.vulgar.isEmpty then v.render
+    else v.renderInStyle(rationalStyle(format.style.getOrElse(FractionStyle.Auto)), format.vulgar.getOrElse(Notation.useVulgarFractions))
+
+  /**
+    * Number's style for a fraction style.
+    */
+  def rationalStyle(style: FractionStyle): RationalStyle = style match {
+    case FractionStyle.Auto => RationalStyle.Auto
+    case FractionStyle.Fraction => RationalStyle.Fraction
+    case FractionStyle.Decimal => RationalStyle.Decimal
+  }
+
+  // Characters, not UTF-16 units, as Number counts a width: 𝛑 is one character.
+  private def length(s: String): Int = s.codePointCount(0, s.length)

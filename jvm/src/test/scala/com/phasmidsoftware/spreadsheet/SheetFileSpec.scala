@@ -74,6 +74,22 @@ class SheetFileSpec extends AnyFlatSpec with Matchers {
     Files.readString(path, UTF_8) shouldBe ",budget!A1 * 3\r\n"
     Files.list(d).iterator().asScala.toList shouldBe List(path)
   }
+  it should "keep the formats beside the CSV, and remove them when there are none" in withDirectory { d =>
+    val path = d.resolve("budget.csv")
+    val formatPath = d.resolve("budget.format.json")
+    SheetFile.formatPathFor(path) shouldBe formatPath
+    val s = sheet("budget", "A1" -> "1/3").formatted(CellRange("A:A"), Format(decimal = Some(true))).withWidth(Column("A"), Some(8))
+    SheetFile.save(s, path).isSuccess shouldBe true
+    Files.exists(formatPath) shouldBe true
+    SheetFile.load(path) shouldBe Right(s)
+    SheetFile.load(path).map(_.cell(CellRef("A1")).display) shouldBe Right("0.33333*")
+    SheetFile.save(s.withFormatting(Formatting.empty), path).isSuccess shouldBe true
+    Files.exists(formatPath) shouldBe false
+  }
+  it should "report a formats file it can't read" in withDirectory { d =>
+    Files.writeString(d.resolve("budget.format.json"), """{"rules":[{"range":"A1:","format":{}}],"widths":{}}""", UTF_8)
+    SheetFile.load(d.resolve("budget.csv")).left.map(_.contains("budget.format.json")) shouldBe Left(true)
+  }
   it should "report a file it can't read" in withDirectory { d =>
     val path = d.resolve("bad.csv")
     Files.writeString(path, "\"1/3", UTF_8)

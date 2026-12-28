@@ -21,9 +21,10 @@ import scala.util.{Failure, Success, Try}
   *
   * @param name   the sheet's name, as a formula would write it before "!": a letter or underscore, then
   *               letters, digits and underscores.
-  * @param inputs the formula in each non-empty cell, trimmed.
+  * @param inputs     the formula in each non-empty cell, trimmed.
+  * @param formatting the formats applied to the cells, and the columns' widths.
   */
-final case class Sheet private (name: String, inputs: Map[CellRef, String]):
+final case class Sheet private (name: String, inputs: Map[CellRef, String], formatting: Formatting):
 
   /**
     * This sheet with the cell `ref` set to `input`. A blank input clears the cell.
@@ -33,22 +34,44 @@ final case class Sheet private (name: String, inputs: Map[CellRef, String]):
     copy(inputs = if trimmed.isEmpty then inputs - ref else inputs.updated(ref, trimmed))
 
   /**
+    * This sheet with `format` applied to `range`.
+    */
+  def formatted(range: CellRange, format: Format): Sheet = copy(formatting = formatting.applied(range, format))
+
+  /**
+    * This sheet with the formats of `range` cleared.
+    */
+  def cleared(range: CellRange): Sheet = copy(formatting = formatting.cleared(range))
+
+  /**
+    * This sheet with the width of `column` set, or left to fit its contents.
+    *
+    * @throws IllegalArgumentException if the width is out of range.
+    */
+  def withWidth(column: Column, width: Option[Int]): Sheet = copy(formatting = formatting.withWidth(column, width))
+
+  /**
+    * This sheet with all of `formatting` in place of its own.
+    */
+  def withFormatting(formatting: Formatting): Sheet = copy(formatting = formatting)
+
+  /**
     * The non-empty cells, in row then column order, as the browser shows them.
     */
   def view: SheetView =
-    val calculation = Sheet.Calculation(name, inputs)
-    SheetView(name, inputs.keys.toList.sorted.map(ref => calculation.cell(ref, inputs(ref))))
+    val calculation = Sheet.Calculation(name, inputs, formatting)
+    SheetView(name, inputs.keys.toList.sorted.map(ref => calculation.cell(ref, inputs(ref))), formatting)
 
   /**
     * One cell as the browser shows it.
     */
-  def cell(ref: CellRef): CellView = Sheet.Calculation(name, inputs).cell(ref, inputs.getOrElse(ref, ""))
+  def cell(ref: CellRef): CellView = Sheet.Calculation(name, inputs, formatting).cell(ref, inputs.getOrElse(ref, ""))
 
   /**
     * The cells that evaluate, for rendering as text with [[Spreadsheet]].
     */
   def spreadsheet: Spreadsheet =
-    val calculation = Sheet.Calculation(name, inputs)
+    val calculation = Sheet.Calculation(name, inputs, formatting)
     Spreadsheet(Elements(inputs.keys.toSeq.flatMap(ref => calculation.value(ref).toOption.map((ref.row, ref.column) -> _)) *))
 
 object Sheet:
@@ -57,7 +80,7 @@ object Sheet:
     */
   val defaultName: String = "Sheet1"
 
-  val empty: Sheet = Sheet(defaultName, Map.empty)
+  val empty: Sheet = Sheet(defaultName, Map.empty, Formatting.empty)
 
   /**
     * An empty sheet with the given name.
@@ -66,7 +89,7 @@ object Sheet:
     */
   def named(name: String): Sheet =
     require(isValidName(name), s"invalid sheet name: '$name'")
-    Sheet(name, Map.empty)
+    Sheet(name, Map.empty, Formatting.empty)
 
   /**
     * Whether `name` can be written before "!" in a formula: a letter or underscore, then letters, digits
@@ -79,7 +102,7 @@ object Sheet:
     *
     * @return its value, or a message saying why it could not be parsed or evaluated.
     */
-  def evaluate(input: String): Either[String, Eager] = Calculation(defaultName, Map.empty).evaluate(input)
+  def evaluate(input: String): Either[String, Eager] = Calculation(defaultName, Map.empty, Formatting.empty).evaluate(input)
 
   /**
     * One evaluation of every cell in a sheet.
@@ -92,9 +115,10 @@ object Sheet:
     * NOTE this holds mutable state, so use a new one for each view of the sheet, from one thread.
     *
     * @param name   the sheet's name, so that a reference such as `Sheet1!A1` to this sheet resolves.
-    * @param inputs the formula in each non-empty cell.
+    * @param inputs     the formula in each non-empty cell.
+    * @param formatting how each cell is shown.
     */
-  private class Calculation(name: String, inputs: Map[CellRef, String]):
+  private class Calculation(name: String, inputs: Map[CellRef, String], formatting: Formatting):
     // The cells being resolved, innermost first: the chain of references that led to the current cell.
     private var resolving: List[CellRef] = Nil
     // For each cell found to be on a cycle, the cycle, starting from that cell.
@@ -103,7 +127,7 @@ object Sheet:
     private val parser = new PlainParser(resolve)
 
     def cell(ref: CellRef, input: String): CellView = value(ref) match {
-      case Right(v) => CellView(ref.name, input, v.render, None)
+      case Right(v) => CellView(ref.name, input, Display(v, formatting.formatOf(ref), formatting.widthOf(ref.column)), None)
       case Left(e) => CellView(ref.name, input, "", Some(e))
     }
 

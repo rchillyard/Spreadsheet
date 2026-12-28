@@ -1,5 +1,7 @@
 package com.phasmidsoftware.spreadsheet
 
+import zio.json.*
+
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path, StandardCopyOption}
 import scala.util.Try
@@ -13,6 +15,10 @@ import scala.util.Try
   *
   * The sheet takes its name from the file, so `budget.csv` holds the sheet `budget`, and its formulas
   * can refer to `budget!A1`. A file whose name is not a valid sheet name holds [[Sheet.defaultName]].
+  *
+  * CSV has no place for formats, so they are kept beside the sheet in a JSON file of their own:
+  * `budget.format.json` for `budget.csv` (see [[formatPathFor]]). The CSV stays plain, for other
+  * programs to read. A sheet with no formats has no such file.
   */
 object SheetFile:
 
@@ -57,28 +63,50 @@ object SheetFile:
     if Sheet.isValidName(base) then base else Sheet.defaultName
 
   /**
-    * The sheet in the file at `path`, or an empty sheet if there is no such file.
-    *
-    * @return the sheet, or a message saying why the file could not be read.
+    * The file that holds the formats of the sheet in the file at `path`: `budget.format.json` for
+    * `budget.csv`.
     */
-  def load(path: Path): Either[String, Sheet] =
-    if !Files.exists(path) then Right(Sheet.named(nameFor(path)))
-    else
-      Try(Files.readString(path, UTF_8)).toEither.left.map(e => s"can't read $path: ${e.getMessage}")
-        .flatMap(text => fromCsv(nameFor(path), text).left.map(e => s"$path: $e"))
+  def formatPathFor(path: Path): Path =
+    val absolute = path.toAbsolutePath
+    absolute.resolveSibling(absolute.getFileName.toString.replaceFirst("""\.[^.]*$""", "") + ".format.json")
 
   /**
-    * Write the sheet to the file at `path`, replacing what was there.
+    * The sheet in the file at `path`, with the formats beside it, or an empty sheet if there is no such file.
     *
-    * It writes a temporary file beside it and then moves that into place, so a failure part way through
-    * leaves the old file whole.
+    * @return the sheet, or a message saying why a file could not be read.
+    */
+  def load(path: Path): Either[String, Sheet] =
+    val formatPath = formatPathFor(path)
+    for
+      sheet <-
+        if Files.exists(path) then read(path).flatMap(text => fromCsv(nameFor(path), text).left.map(e => s"$path: $e"))
+        else Right(Sheet.named(nameFor(path)))
+      formatting <-
+        if Files.exists(formatPath) then read(formatPath).flatMap(_.fromJson[Formatting].left.map(e => s"$formatPath: $e"))
+        else Right(Formatting.empty)
+    yield sheet.withFormatting(formatting)
+
+  /**
+    * Write the sheet to the file at `path`, and its formats beside it, replacing what was there.
+    *
+    * Each file is written to a temporary file beside it and then moved into place, so a failure part way
+    * through leaves the old file whole.
     */
   def save(sheet: Sheet, path: Path): Try[Unit] = Try {
+    write(path, toCsv(sheet))
+    val formatPath = formatPathFor(path)
+    if sheet.formatting.isEmpty then Files.deleteIfExists(formatPath)
+    else write(formatPath, sheet.formatting.toJsonPretty + "\n")
+    ()
+  }
+
+  private def read(path: Path): Either[String, String] =
+    Try(Files.readString(path, UTF_8)).toEither.left.map(e => s"can't read $path: ${e.getMessage}")
+
+  private def write(path: Path, text: String): Unit =
     val absolute = path.toAbsolutePath
     val temporary = Files.createTempFile(absolute.getParent, s".${absolute.getFileName}", ".tmp")
     try
-      Files.writeString(temporary, toCsv(sheet), UTF_8)
+      Files.writeString(temporary, text, UTF_8)
       Files.move(temporary, absolute, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     finally Files.deleteIfExists(temporary)
-    ()
-  }

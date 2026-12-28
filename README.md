@@ -27,6 +27,30 @@ sbt "spreadsheetJVM/run budget.csv"
 Click a cell, type into the formula bar, and press Enter (to move down) or Tab (to move right).
 Escape abandons the edit.
 
+## Formats and column widths
+
+Select some cells, then use the format bar below the formula bar:
+
+- drag across cells, or click one and shift-click another, to select a block;
+- click a column letter or a row number to select the whole column or row, and shift-click another
+  to select several.
+
+The format bar shows the settings of the cell you clicked first, and a change applies to the whole
+selection:
+
+| Setting | Choices |
+|---------|---------|
+| Show | **exactly**, as Number writes the value (`⅓`, `½𝛑`, `√2`), or **as decimals** (`0.33333*`, `1.571*`) |
+| Fractions | **Auto** (`1.5`, `22/7`), **Fraction** (`3/2`) or **Decimal** (`3.<142857>`) |
+| ⅓ glyphs | whether a fraction with a glyph of its own is written with it: `⅓` or `1/3`. Number uses the glyph in every style, so turn this off to see `1/3` as `0.<3>` |
+| Width | for whole columns only: the column's width in characters. Values are fitted to it, and `######` shows that one doesn't fit, as in other spreadsheets. Leave it empty to let the column fit its contents |
+
+**Clear formats** puts the selection back to the defaults.
+
+Formats are applied in turn, as in other spreadsheets: each setting of a cell comes from the last
+format applied to a range that includes it. Formatting a whole column or row also covers cells filled
+in later. A decimal in a column with no width is shown to 20 characters.
+
 ## Formulas
 
 Cells use Number's plain syntax: `1/3`, `2^10`, `pi/2`, `sqrt(2)`, `22/7`, `2 * (pi + 1)^2`.
@@ -51,7 +75,10 @@ formulas as text, and a CSV file from elsewhere can be opened here.
 The sheet takes its name from the file: `budget.csv` holds the sheet `budget`. A file whose name isn't a
 valid sheet name (a letter or underscore, then letters, digits and underscores) holds `Sheet1`.
 
-If the file can't be read, the server won't start, so it never overwrites a file it didn't understand.
+CSV has no place for formats, so they are kept in a JSON file beside it: `budget.format.json` for
+`budget.csv`. A sheet with no formats has no such file.
+
+If either file can't be read, the server won't start, so it never overwrites a file it didn't understand.
 Each save writes a temporary file and moves it into place, so a failed save leaves the old file whole.
 
 ## Structure
@@ -60,15 +87,23 @@ The build is an sbt cross-project, because Number runs only on the JVM:
 
 | Module | Platform | Contents |
 |--------|----------|----------|
-| `shared` | JVM and Scala.js | `Column` and `CellRef` (cell names such as `AB12`), `Csv`, and the JSON messages in `Api` |
-| `jvm` | JVM | `SpreadsheetServer` (ZIO HTTP), `Sheet` (cells and their values), `SheetFile` (CSV files), `Elements`, `Spreadsheet` (text rendering) |
+| `shared` | JVM and Scala.js | `Column`, `CellRef` and `CellRange` (`AB12`, `A1:C5`, `B:D`, `3:5`), `Format` and `Formatting`, `Csv`, and the JSON messages in `Api` |
+| `jvm` | JVM | `SpreadsheetServer` (ZIO HTTP), `Sheet` (cells and their values), `Display` (a value in its format and width), `SheetFile` (CSV and format files), `Elements`, `Spreadsheet` (text rendering) |
 | `js` | Scala.js | the browser UI, written with Laminar |
 
 The server holds one spreadsheet:
 
-- `GET /api/sheet` returns the sheet's name and every non-empty cell.
-- `PUT /api/cells/A1` with `{"input": "1/3"}` sets cell A1 (an empty input clears it), saves the sheet,
-  and returns it as `GET` does.
+- `GET /api/sheet` returns the sheet's name, every non-empty cell (shown in its format), and the
+  formats and column widths.
+- `PUT /api/cells/A1` with `{"input": "1/3"}` sets cell A1 (an empty input clears it).
+- `POST /api/formats` with `{"range": "B:B", "format": {"decimal": true}}` applies a format to a range;
+  the settings it leaves out are not changed. `format` may have `decimal` (true or false), `style`
+  (`auto`, `fraction` or `decimal`) and `vulgar` (true or false).
+- `DELETE /api/formats/A1:C5` clears the formats of a range.
+- `PUT /api/columns/B/width` (or `/api/columns/B:D/width`) with `{"width": 12}` sets the width of
+  columns; `{}` lets them fit their contents again.
+
+Each request that changes the sheet saves it and returns it as `GET` does.
 
 Rows and columns are numbered from 1, as in any spreadsheet: A is column 1, ZZ is column 702.
 
