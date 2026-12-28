@@ -77,6 +77,10 @@ object Main:
     */
   private def formatBar: HtmlElement =
     val current: Signal[Format] = formatting.signal.combineWith(anchor.signal).map((f, ref) => f.formatOf(ref).over(Format.default))
+    // A decimal is written as Number's render(width, decimal = true) writes it, whatever the fraction
+    // settings, so they are disabled while it is shown. They keep their values for when it isn't.
+    val decimals: Signal[Boolean] = current.map(_.decimal.contains(true))
+    val fractionTip = "How a fraction is written when values are shown exactly. Not used for decimals."
     val columns: Signal[Option[Seq[Column]]] = selection.signal.map(_.wholeColumns)
     val width: Signal[String] = formatting.signal.combineWith(columns).map { (f, cs) =>
       cs.flatMap(_.headOption).flatMap(f.widthOf).fold("")(_.toString)
@@ -95,15 +99,21 @@ object Main:
       ),
       label(
         "Fractions ",
+        cls("disabled") <-- decimals,
+        title(fractionTip),
         select(
+          disabled <-- decimals,
           FractionStyle.values.toSeq.map(s => option(value(s.toString.toLowerCase), s.toString)),
           value <-- current.map(_.style.getOrElse(FractionStyle.Auto).toString.toLowerCase),
           onChange.mapToValue --> (v => applyFormat(Format(style = FractionStyle.values.find(_.toString.equalsIgnoreCase(v)))))
         )
       ),
       label(
+        cls("disabled") <-- decimals,
+        title(fractionTip),
         input(
           typ("checkbox"),
+          disabled <-- decimals,
           checked <-- current.map(_.vulgar.getOrElse(true)),
           onChange.mapToChecked --> (b => applyFormat(Format(vulgar = Some(b))))
         ),

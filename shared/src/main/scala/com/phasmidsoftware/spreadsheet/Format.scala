@@ -81,8 +81,9 @@ object FormatRule:
   * How a sheet is laid out: the formats applied to its cells, and the widths fixed for its columns.
   *
   * Formats are applied to ranges in turn, as they are in other spreadsheets: each setting of a cell
-  * comes from the last rule that covers the cell and sets it. A rule that a later one hides entirely is
-  * dropped, so formatting the same cells over and over doesn't pile up rules.
+  * comes from the last rule that covers the cell and sets it. So that formatting the same cells over and
+  * over doesn't pile up rules, a format applied to the range of the last rule is merged into it, and a
+  * rule that a later one hides entirely is dropped.
   *
   * @param rules  the formats, in the order they were applied.
   * @param widths the width of each column that has one, in characters.
@@ -104,7 +105,14 @@ final case class Formatting(rules: List[FormatRule], widths: Map[Column, Int]):
     */
   def applied(range: CellRange, format: Format): Formatting =
     if format.isEmpty then this
-    else copy(rules = rules.filterNot(r => range.covers(r.range) && format.hides(r.format)) :+ FormatRule(range, format))
+    else
+      // NOTE only the last rule is merged into: an earlier one with the same range can be under a later
+      // rule that overlaps it, and moving its settings to the end would put them on top of that rule.
+      val (earlier, merged) = rules.lastOption match {
+        case Some(FormatRule(`range`, f)) => (rules.init, format.over(f))
+        case _ => (rules, format)
+      }
+      copy(rules = earlier.filterNot(r => range.covers(r.range) && merged.hides(r.format)) :+ FormatRule(range, merged))
 
   /**
     * This formatting with the formats of `range` cleared, back to the default.

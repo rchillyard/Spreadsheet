@@ -57,6 +57,17 @@ class FormatSpec extends AnyFlatSpec with Matchers {
     Formatting.empty.applied(CellRange("B2:C3"), decimal).applied(CellRange("B2"), decimal).rules.size shouldBe 2
     Formatting.empty.applied(CellRange("B2"), Format(Some(true), Some(Fraction))).applied(CellRange("B:B"), decimal).rules.size shouldBe 2
   }
+  it should "merge a format into the last rule when it is for the same range" in {
+    val f = Formatting.empty.applied(b3.asRange, noGlyphs).applied(b3.asRange, fraction).applied(b3.asRange, decimal)
+    f.rules shouldBe List(FormatRule(b3.asRange, Format(Some(true), Some(Fraction), Some(false))))
+  }
+  it should "not merge into an earlier rule for the same range, under a later one" in {
+    val f = Formatting.empty.applied(b3.asRange, Format(Some(true), Some(Decimal)))
+      .applied(CellRange("B:B"), Format(style = Some(Auto)))
+      .applied(b3.asRange, noGlyphs)
+    f.rules.size shouldBe 3
+    f.formatOf(b3) shouldBe Format(Some(true), Some(Auto), Some(false))
+  }
   it should "ignore an empty format" in {
     Formatting.empty.applied(CellRange("B:B"), Format.empty) shouldBe Formatting.empty
   }
