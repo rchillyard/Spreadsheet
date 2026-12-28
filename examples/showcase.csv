@@ -1,0 +1,82 @@
+'Number showcase,,,'Exact arithmetic in a spreadsheet. Column B holds each value exactly; column C shows the same cell as a decimal.
+'What,'Exact,'As a decimal,'Note
+
+'Fractions stay exact
+'One third plus one sixth,1/3 + 1/6,B5,"'½, exactly"
+"'Six tenths, divided by 3",6/10/3,B6,'a Double gives 0.19999999999999998
+'One tenth plus two tenths,0.1 + 0.2,B7,'a Double gives 0.30000000000000004
+'A fraction with no short decimal,22/7,B8,'Number writes 22/7 rather than 3.<142857>
+'Five twelfths,3/4 - 1/3,B9
+'Two to the hundredth,2^100,B10,'integers have no limit
+'Division by zero,1/0,B11
+
+'Roots
+'The square root of 2,sqrt(2),B14,"'kept as a root, not 1.414…"
+'…squared,B14^2,B15,'refers to the cell above: back to exactly 2
+'A cube root,∛27,B16
+'A fourth root,∜16,B17
+'Conjugate surds,(1 + √3) * (√3 - 1),B18,'(√3)² − 1² = 2
+'One over root 2,1/√2,B19,'the same as √½
+
+'The golden ratio
+'𝛗,𝛗,B22,'the root of x² = x + 1
+"'𝛙, its conjugate",𝛙,B23,'the other root
+'𝛗 + 𝛙,𝛗 + 𝛙,B24,'the roots sum to 1…
+'𝛗 × 𝛙,𝛗 * 𝛙,B25,'…and multiply to −1
+'𝛗²,𝛗^2,B26,'which is 𝛗 + 1: ½(3 + √5)
+'1/𝛗,1/𝛗,B27,'which is 𝛗 − 1: ½(√5 − 1)
+
+"'π, e and i"
+'Half π,pi/2,B30
+'A sixth of π,𝛑/6,B31
+'cos(π/4),cos(pi/4),B32
+'sin(π/2),sin(pi/2),B33
+'cos(π),cos(pi),B34
+'e,e,B35
+'ln(e³),ln(e^3),B36
+'exp(ln 2),exp(ln(2)),B37
+'i,i,B38,'the square root of −1: it has no decimal
+'i²,B38^2,B39
+'(1 + i)(1 − i),(1 + i) * (1 - i),B40
+'Euler's identity,e^(i𝛑) + 1,B41,'e^(i𝛑) = −1
+
+'Measurements carry their error,,,'a numeral such as 9.810(5) means 9.810 ± 0.005
+"'Foucault pendulum: g, in m/s²",9.810(5)
+"'Its period T, in s",16.50(5)
+"'Its length g(T/2π)², in m",B44 * (B45 / (2 * pi))^2,,'the error follows the arithmetic
+"'π, as measured",3.1415927(12)
+'The fine-structure constant α,0.0072973525693(11)
+'π × α,B47 * B48
+
+'Newton's method for √2,,,"'each x is (x + 2/x)/2, from the x above"
+'x₀,1,B52,'a first guess
+'x₁,(B52 + 2/B52)/2,B53,'every step exact; the correct digits double each time
+'x₂,(B53 + 2/B53)/2,B54
+'x₃,(B54 + 2/B54)/2,B55
+'x₄,(B55 + 2/B55)/2,B56
+'x₅,(B56 + 2/B56)/2,B57
+'x₅² − 2,B57^2 - 2,B58,'exactly how far x₅² is from 2
+
+'Fibonacci numbers,,,'their ratios tend to 𝛗
+'F₁,1,B61
+'F₂,1,B62
+'F₃,B61 + B62,B63
+'F₄,B62 + B63,B64
+'F₅,B63 + B64,B65
+'F₆,B64 + B65,B66
+'F₇,B65 + B66,B67
+'F₈,B66 + B67,B68
+'F₉,B67 + B68,B69
+'F₁₀,B68 + B69,B70
+'F₁₁,B69 + B70,B71
+'F₁₂,B70 + B71,B72
+'F₁₃,B71 + B72,B73
+'F₁₄,B72 + B73,B74
+'F₁₅,B73 + B74,B75
+'F₁₆,B74 + B75,B76
+'F₁₇,B75 + B76,B77
+'F₁₈,B76 + B77,B78
+'F₁₉,B77 + B78,B79
+'F₂₀,B78 + B79,B80
+'F₂₀ / F₁₉,B80/B79,B81,'close to 𝛗 …
+'… less 𝛗,B81 - 𝛗,B82,"'… and the difference, exactly"

@@ -6,6 +6,12 @@
       "runtimeExecutable": "sbt",
       "runtimeArgs": ["-batch", "spreadsheetJVM/run"],
       "port": 8080
+    },
+    {
+      "name": "showcase",
+      "runtimeExecutable": "sbt",
+      "runtimeArgs": ["-batch", "spreadsheetJVM/run examples/showcase.csv"],
+      "port": 8080
     }
   ]
 }

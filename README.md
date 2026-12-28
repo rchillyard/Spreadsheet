@@ -25,7 +25,21 @@ sbt "spreadsheetJVM/run budget.csv"
 (or set `SHEET_FILE`). The server reads the file when it starts and writes it after every change.
 
 Click a cell, type into the formula bar, and press Enter (to move down) or Tab (to move right).
-Escape abandons the edit.
+Escape abandons the edit. Start an input with an apostrophe to make it text, as in other spreadsheets:
+`'Total` shows `Total`.
+
+### The showcase
+
+`examples/showcase.csv` shows off Number in a sheet, with examples drawn from its worksheets: fractions
+that stay exact, roots, the golden ratio, π, e and i, measurements that carry their error, Newton's
+method for √2, and Fibonacci numbers tending to 𝛗. Column C shows each value as a decimal, so the
+exact and the decimal forms sit side by side.
+
+```
+sbt "spreadsheetJVM/run examples/showcase.csv"
+```
+
+The server saves every change back to the file, so work on a copy if you want to keep it as it is.
 
 ## Formats and column widths
 
@@ -58,7 +72,7 @@ A formula can refer to other cells by name, as in `A1 * 3` or `sqrt(A2 * 2)`.
 
 - Every cell is evaluated again whenever the sheet is shown, so changing a cell updates every cell that
   refers to it.
-- An empty cell counts as 0.
+- An empty cell counts as 0. A text cell has no value, so a formula that refers to one can't be evaluated.
 - A cell that refers to a cell with an error shows which one ("refers to A1, which can't be evaluated").
 - A circular reference is reported on every cell on the loop ("circular reference: A1 → B1 → A1"),
   rather than evaluated forever.
@@ -118,3 +132,5 @@ runs the JVM tests and the Scala.js tests (the `shared` tests run on both).
 ## Not yet
 
 - Other sheets, ranges such as `A1:A10`, and functions over them such as `SUM`.
+- Quantities: numbers with units, such as `9.81 m/s²`. Number has them (its `Quantity` worksheet), but
+  its plain formula syntax doesn't read units yet.

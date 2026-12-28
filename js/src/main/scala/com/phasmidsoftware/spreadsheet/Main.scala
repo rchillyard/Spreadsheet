@@ -13,7 +13,7 @@ import scala.util.{Failure, Success, Try}
   *
   * Click a cell to select it, type into the formula bar, then press Enter (move down) or Tab (move right)
   * to send the input to the server, which evaluates it with Number and returns the whole sheet.
-  * Escape abandons the edit.
+  * Escape abandons the edit. An input that starts with an apostrophe, such as 'Total, is text.
   *
   * Drag across cells, or shift-click, to select a block; click a column letter or a row number to select
   * the whole column or row (shift-click to extend). The format bar applies to the selection: show values
@@ -189,6 +189,7 @@ object Main:
       cls("selected") <-- anchor.signal.map(_ == ref),
       cls("in-range") <-- selection.signal.map(_.contains(ref)),
       cls("error") <-- view.map(_.exists(_.error.isDefined)),
+      cls("text") <-- view.map(_.exists(_.input.startsWith("'"))),
       cls("fixed") <-- formatting.signal.map(_.widthOf(ref.column).isDefined),
       styleAttr <-- widthStyle(ref.column),
       title <-- view.map(_.flatMap(_.error).getOrElse("")),

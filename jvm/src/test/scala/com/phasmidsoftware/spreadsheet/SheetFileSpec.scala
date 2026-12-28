@@ -55,6 +55,16 @@ class SheetFileSpec extends AnyFlatSpec with Matchers {
     SheetFile.nameFor(Paths.get("2026.csv")) shouldBe "Sheet1"
   }
 
+  behavior of "the showcase"
+
+  it should "load, and every cell in it evaluate" in {
+    val s = SheetFile.load(Paths.get("examples/showcase.csv")).fold(e => fail(e), identity)
+    s.name shouldBe "showcase"
+    s.formatting.widthOf(Column("C")) shouldBe Some(22)
+    s.view.cells.filter(_.error.isDefined) shouldBe Nil
+    s.view.cells.filterNot(_.input.startsWith("'")).filter(_.display.contains('≈')).map(_.ref).filter(_.startsWith("B")) shouldBe Nil
+  }
+
   behavior of "SheetFile.load and save"
 
   private def withDirectory[T](f: Path => T): T =

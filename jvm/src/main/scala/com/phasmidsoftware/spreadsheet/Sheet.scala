@@ -17,6 +17,9 @@ import scala.util.{Failure, Success, Try}
   *
   * An empty cell counts as 0, as in other spreadsheets.
   *
+  * A cell whose input starts with an apostrophe holds text, as in other spreadsheets: `'Total` shows
+  * `Total`. It has no value, so a formula that refers to it can't be evaluated.
+  *
   * A formula can name the sheet it is on, as in `Sheet1!A1`, which means the same as `A1`.
   *
   * @param name   the sheet's name, as a formula would write it before "!": a letter or underscore, then
@@ -105,6 +108,16 @@ object Sheet:
   def evaluate(input: String): Either[String, Eager] = Calculation(defaultName, Map.empty, Formatting.empty).evaluate(input)
 
   /**
+    * Whether a cell's input is text rather than a formula: it starts with an apostrophe.
+    */
+  def isText(input: String): Boolean = input.startsWith("'")
+
+  /**
+    * The text that a text cell shows: its input without the apostrophe.
+    */
+  def text(input: String): String = input.drop(1)
+
+  /**
     * One evaluation of every cell in a sheet.
     *
     * Each cell is evaluated at most once and its result kept, so a cell that many others refer to is not
@@ -127,18 +140,21 @@ object Sheet:
     private val parser = new PlainParser(resolve)
 
     def cell(ref: CellRef, input: String): CellView = value(ref) match {
+      case _ if Sheet.isText(input) => CellView(ref.name, input, Sheet.text(input), None)
       case Right(v) => CellView(ref.name, input, Display(v, formatting.formatOf(ref), formatting.widthOf(ref.column)), None)
       case Left(e) => CellView(ref.name, input, "", Some(e))
     }
 
     /**
-      * The value of the cell `ref`: 0 if it is empty, or its formula evaluated.
+      * The value of the cell `ref`: 0 if it is empty, its formula evaluated, or none if it holds text.
       */
     def value(ref: CellRef): Either[String, Eager] =
       results.get(ref) match {
         case Some(result) => result
         case None =>
-          val result = inputs.get(ref).fold(Right(WholeNumber(0)))(input => evaluateAs(ref, input))
+          val result = inputs.get(ref).fold(Right(WholeNumber(0))) { input =>
+            if Sheet.isText(input) then Left(s"${ref.name} holds text") else evaluateAs(ref, input)
+          }
           results.put(ref, result)
           result
       }
@@ -176,11 +192,12 @@ object Sheet:
       */
     private def explain(maybeRef: Option[CellRef], references: Set[CellReference], e: Throwable): String =
       val local = references.filter(isLocal).flatMap(r => CellRef.parse(r.cell)).toList.sorted
-      val failed = local.filter(ref => results.get(ref).exists(_.isLeft))
+      val (text, failed) = local.filter(ref => results.get(ref).exists(_.isLeft)).partition(ref => inputs.get(ref).exists(Sheet.isText))
       val other = references.filterNot(isLocal).toList.sorted
       maybeRef.flatMap(cycles.get) match {
         case Some(cycle) => s"circular reference: ${(cycle :+ cycle.head).map(_.name).mkString(" → ")}"
         case None if failed.nonEmpty => s"refers to ${failed.map(_.name).mkString(", ")}, which can't be evaluated"
+        case None if text.nonEmpty => s"refers to ${text.map(_.name).mkString(", ")}, which ${if text.size == 1 then "holds" else "hold"} text"
         case None if other.nonEmpty => s"other sheets aren't supported yet: ${other.map(_.render).mkString(", ")}"
         case None => message(e)
       }

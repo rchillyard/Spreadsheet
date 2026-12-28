@@ -19,9 +19,14 @@ object Display:
 
   /**
     * The value `v` as a cell with format `format` shows it, in at most `width` characters if a width is given.
+    *
+    * A value with no decimal, such as i, is shown as it is written, where that fits.
     */
   def apply(v: Eager, format: Format, width: Option[Int]): String =
-    if format.decimal.contains(true) then v.render(width.getOrElse(decimalWidth), true)
+    if format.decimal.contains(true) then
+      val w = width.getOrElse(decimalWidth)
+      val decimal = v.render(w, true)
+      if decimal.forall(_ == '#') then v.render(w, false) else decimal
     else
       val styled = inStyle(v, format)
       width match {

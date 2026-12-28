@@ -30,6 +30,10 @@ class DisplaySpec extends AnyFlatSpec with Matchers {
     show("pi/2", Format(decimal = Some(true)), Some(6)) shouldBe "1.571*"
     show("pi/2", Format(decimal = Some(true))) shouldBe "1.570796326794897≈"
   }
+  it should "show a value with no decimal as it is written" in {
+    show("i", Format(decimal = Some(true))) shouldBe "√-1"
+    show("i", Format(decimal = Some(true)), Some(2)) shouldBe "##"
+  }
   it should "fit a column's width" in {
     show("1 + sqrt(3)", width = Some(12)) shouldBe "(1 + √3)"
     show("1 + sqrt(3)", width = Some(6)) shouldBe "2.732*"

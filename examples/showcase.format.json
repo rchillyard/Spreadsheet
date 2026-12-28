@@ -1,0 +1,13 @@
+{
+  "rules": [
+    {
+      "range": "C:C",
+      "format": {
+        "decimal": true
+      }
+    }
+  ],
+  "widths": {
+    "C": 22
+  }
+}

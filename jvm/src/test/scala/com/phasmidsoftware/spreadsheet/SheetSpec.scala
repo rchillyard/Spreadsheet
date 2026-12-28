@@ -148,6 +148,14 @@ class SheetSpec extends AnyFlatSpec with Matchers {
     s.view.formatting shouldBe s.formatting
     s.withWidth(Column("B"), None).updated(CellRef("B2"), "pi/2").cell(CellRef("B2")).display shouldBe "1.570796326794897≈"
   }
+  it should "show text, with no value, for an input that starts with an apostrophe" in {
+    val s = sheet("A1" -> "'Total", "B1" -> "A1 + 1", "C1" -> "'", "D1" -> "'1/3")
+    s.cell(a1) shouldBe CellView("A1", "'Total", "Total", None)
+    s.cell(CellRef("C1")).display shouldBe ""
+    display(s, "D1") shouldBe "1/3"
+    s.cell(CellRef("B1")).error shouldBe Some("refers to A1, which holds text")
+    sheet("A1" -> "'x", "B1" -> "'y", "C1" -> "A1 * B1").cell(CellRef("C1")).error shouldBe Some("refers to A1, B1, which hold text")
+  }
   it should "find a cycle through a reference that names this sheet" in {
     val s = sheet("A1" -> "Sheet1!B1", "B1" -> "A1")
     s.cell(a1).error shouldBe Some("circular reference: A1 → B1 → A1")
