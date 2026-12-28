@@ -132,5 +132,6 @@ runs the JVM tests and the Scala.js tests (the `shared` tests run on both).
 ## Not yet
 
 - Other sheets, ranges such as `A1:A10`, and functions over them such as `SUM`.
-- Quantities: numbers with units, such as `9.81 m/s²`. Number has them (its `Quantity` worksheet), but
-  its plain formula syntax doesn't read units yet.
+- Quantities: numbers with units, such as `9.81 m/s²`. Number has them: `QuantityParser` reads a number
+  with units, using the units syntax of `UnitsGrammar`. Spreadsheet doesn't use them yet, and the plain
+  formula grammar it uses doesn't accept units inside a formula.
