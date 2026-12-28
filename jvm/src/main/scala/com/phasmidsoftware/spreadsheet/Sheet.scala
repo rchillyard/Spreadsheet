@@ -17,45 +17,69 @@ import scala.util.{Failure, Success, Try}
   *
   * An empty cell counts as 0, as in other spreadsheets.
   *
+  * A formula can name the sheet it is on, as in `Sheet1!A1`, which means the same as `A1`.
+  *
+  * @param name   the sheet's name, as a formula would write it before "!": a letter or underscore, then
+  *               letters, digits and underscores.
   * @param inputs the formula in each non-empty cell, trimmed.
   */
-final case class Sheet private (inputs: Map[CellRef, String]):
+final case class Sheet private (name: String, inputs: Map[CellRef, String]):
 
   /**
     * This sheet with the cell `ref` set to `input`. A blank input clears the cell.
     */
   def updated(ref: CellRef, input: String): Sheet =
     val trimmed = input.trim
-    if trimmed.isEmpty then Sheet(inputs - ref) else Sheet(inputs.updated(ref, trimmed))
+    copy(inputs = if trimmed.isEmpty then inputs - ref else inputs.updated(ref, trimmed))
 
   /**
     * The non-empty cells, in row then column order, as the browser shows them.
     */
   def view: SheetView =
-    val calculation = Sheet.Calculation(inputs)
-    SheetView(inputs.keys.toList.sorted.map(ref => calculation.cell(ref, inputs(ref))))
+    val calculation = Sheet.Calculation(name, inputs)
+    SheetView(name, inputs.keys.toList.sorted.map(ref => calculation.cell(ref, inputs(ref))))
 
   /**
     * One cell as the browser shows it.
     */
-  def cell(ref: CellRef): CellView = Sheet.Calculation(inputs).cell(ref, inputs.getOrElse(ref, ""))
+  def cell(ref: CellRef): CellView = Sheet.Calculation(name, inputs).cell(ref, inputs.getOrElse(ref, ""))
 
   /**
     * The cells that evaluate, for rendering as text with [[Spreadsheet]].
     */
   def spreadsheet: Spreadsheet =
-    val calculation = Sheet.Calculation(inputs)
+    val calculation = Sheet.Calculation(name, inputs)
     Spreadsheet(Elements(inputs.keys.toSeq.flatMap(ref => calculation.value(ref).toOption.map((ref.row, ref.column) -> _)) *))
 
 object Sheet:
-  val empty: Sheet = Sheet(Map.empty)
+  /**
+    * The name of a sheet that hasn't been given one, as in other spreadsheets.
+    */
+  val defaultName: String = "Sheet1"
+
+  val empty: Sheet = Sheet(defaultName, Map.empty)
+
+  /**
+    * An empty sheet with the given name.
+    *
+    * @throws IllegalArgumentException if `name` is not a valid sheet name.
+    */
+  def named(name: String): Sheet =
+    require(isValidName(name), s"invalid sheet name: '$name'")
+    Sheet(name, Map.empty)
+
+  /**
+    * Whether `name` can be written before "!" in a formula: a letter or underscore, then letters, digits
+    * and underscores, as Number's CellReference reads it.
+    */
+  def isValidName(name: String): Boolean = CellReference.parse(s"$name!A1").exists(_.sheet.contains(name))
 
   /**
     * Parse and evaluate a formula that refers to no other cell.
     *
     * @return its value, or a message saying why it could not be parsed or evaluated.
     */
-  def evaluate(input: String): Either[String, Eager] = Calculation(Map.empty).evaluate(input)
+  def evaluate(input: String): Either[String, Eager] = Calculation(defaultName, Map.empty).evaluate(input)
 
   /**
     * One evaluation of every cell in a sheet.
@@ -67,9 +91,10 @@ object Sheet:
     *
     * NOTE this holds mutable state, so use a new one for each view of the sheet, from one thread.
     *
+    * @param name   the sheet's name, so that a reference such as `Sheet1!A1` to this sheet resolves.
     * @param inputs the formula in each non-empty cell.
     */
-  private class Calculation(inputs: Map[CellRef, String]):
+  private class Calculation(name: String, inputs: Map[CellRef, String]):
     // The cells being resolved, innermost first: the chain of references that led to the current cell.
     private var resolving: List[CellRef] = Nil
     // For each cell found to be on a cycle, the cycle, starting from that cell.
@@ -106,10 +131,13 @@ object Sheet:
       try evaluate(Some(ref), input)
       finally resolving = resolving.tail
 
-    // Only references to this sheet resolve; a reference to another sheet, such as Sheet2!A1, has no value.
-    // A reference to a cell that is already being resolved closes a cycle, so it has no value either.
+    // A reference resolves if it is to this sheet, either with no sheet name or with this sheet's name.
+    // A reference to a cell that is already being resolved closes a cycle, so it has no value.
+    //
+    // TEMPORARY: a reference to another sheet, such as Sheet2!A1, has no value, because the server holds only
+    // one sheet. Once it holds several, this should look the reference up in the sheet it names.
     private def resolve(r: CellReference): Option[Valuable] =
-      if r.sheet.isDefined then None
+      if !isLocal(r) then None
       else CellRef.parse(r.cell).flatMap { ref =>
         if resolving.contains(ref) then
           val cycle = resolving.reverse.dropWhile(_ != ref)
@@ -123,14 +151,16 @@ object Sheet:
       * cell that has an error, it refers to another sheet, or whatever Number said.
       */
     private def explain(maybeRef: Option[CellRef], references: Set[CellReference], e: Throwable): String =
-      val local = references.filter(_.sheet.isEmpty).flatMap(r => CellRef.parse(r.cell)).toList.sorted
+      val local = references.filter(isLocal).flatMap(r => CellRef.parse(r.cell)).toList.sorted
       val failed = local.filter(ref => results.get(ref).exists(_.isLeft))
-      val other = references.filter(_.sheet.isDefined).toList.sorted
+      val other = references.filterNot(isLocal).toList.sorted
       maybeRef.flatMap(cycles.get) match {
         case Some(cycle) => s"circular reference: ${(cycle :+ cycle.head).map(_.name).mkString(" → ")}"
         case None if failed.nonEmpty => s"refers to ${failed.map(_.name).mkString(", ")}, which can't be evaluated"
         case None if other.nonEmpty => s"other sheets aren't supported yet: ${other.map(_.render).mkString(", ")}"
         case None => message(e)
       }
+
+    private def isLocal(r: CellReference): Boolean = r.sheet.forall(_ == name)
 
     private def message(e: Throwable): String = Option(e.getMessage).getOrElse(e.toString)

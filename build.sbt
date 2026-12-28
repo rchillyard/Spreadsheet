@@ -47,7 +47,9 @@ lazy val spreadsheet = crossProject(JSPlatform, JVMPlatform)
       "dev.zio" %% "zio-http" % zioHttpVersion,
       "ch.qos.logback" % "logback-classic" % logbackClassicVersion
     ),
-    run / fork := true
+    run / fork := true,
+    // Run from the repository root, so that a relative sheet file such as sheet.csv is found there.
+    run / baseDirectory := (ThisBuild / baseDirectory).value
   )
   .jsSettings(
     libraryDependencies += "com.raquo" %%% "laminar" % laminarVersion,

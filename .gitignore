@@ -7,3 +7,4 @@ target/
 *.log
 logs/
 **/.DS_Store
+/sheet.csv

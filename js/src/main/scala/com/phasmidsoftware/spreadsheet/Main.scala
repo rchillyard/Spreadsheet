@@ -22,6 +22,8 @@ object Main:
   private val cells: Var[Map[String, CellView]] = Var(Map.empty)
   private val selected: Var[CellRef] = Var(CellRef("A1"))
   private val draft: Var[String] = Var("")
+  // The sheet's name, as the server has it.
+  private val sheetName: Var[String] = Var("")
   // A problem talking to the server, if there is one.
   private val problem: Var[Option[String]] = Var(None)
   private val updates: EventBus[(CellRef, String)] = EventBus()
@@ -37,7 +39,7 @@ object Main:
         FetchStream.put(s"/${Api.prefix}/cells/${ref.name}", _.body(CellUpdate(text).toJson), _.headers("Content-Type" -> "application/json")).recoverToTry
       } --> (received(_)),
       headerTag(
-        h1("Number Spreadsheet"),
+        h1("Number Spreadsheet", span(cls("sheet-name"), child.text <-- sheetName.signal)),
         div(cls("bar"), span(cls("ref"), child.text <-- selected.signal.map(_.name)), formula),
         messageLine
       ),
@@ -110,6 +112,7 @@ object Main:
       body.fromJson[SheetView] match {
         case Right(sheet) =>
           cells.set(sheet.cells.map(c => c.ref -> c).toMap)
+          sheetName.set(sheet.name)
           problem.set(None)
         case Left(_) => problem.set(Some(s"The server said: $body"))
       }

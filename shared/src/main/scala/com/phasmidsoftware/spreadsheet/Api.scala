@@ -27,9 +27,9 @@ object Api:
     given JsonCodec[CellView] = DeriveJsonCodec.gen
 
   /**
-    * The whole spreadsheet: its non-empty cells, in row then column order.
+    * The whole spreadsheet: its name and its non-empty cells, in row then column order.
     */
-  final case class SheetView(cells: List[CellView])
+  final case class SheetView(name: String, cells: List[CellView])
 
   object SheetView:
     given JsonCodec[SheetView] = DeriveJsonCodec.gen

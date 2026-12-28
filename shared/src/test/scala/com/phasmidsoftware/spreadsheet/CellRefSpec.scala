@@ -38,7 +38,7 @@ class CellRefSpec extends AnyFlatSpec with Matchers {
   behavior of "Api"
 
   it should "round-trip a sheet through JSON" in {
-    val sheet = SheetView(List(CellView("A1", "\\pi/2", "½𝛑", None), CellView("B1", "1 +", "", Some("oops"))))
+    val sheet = SheetView("Sheet1", List(CellView("A1", "\\pi/2", "½𝛑", None), CellView("B1", "1 +", "", Some("oops"))))
     sheet.toJson.fromJson[SheetView] shouldBe Right(sheet)
   }
   it should "decode a cell update" in {

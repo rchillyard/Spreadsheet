@@ -44,11 +44,11 @@ class SheetSpec extends AnyFlatSpec with Matchers {
   private val a1 = CellRef("A1")
 
   it should "start empty" in {
-    Sheet.empty.view shouldBe SheetView(Nil)
+    Sheet.empty.view shouldBe SheetView("Sheet1", Nil)
     Sheet.empty.spreadsheet.render shouldBe ""
   }
   it should "evaluate a cell and keep what was typed" in {
-    Sheet.empty.updated(a1, "  pi/2 ").view shouldBe SheetView(List(CellView("A1", "pi/2", "½𝛑", None)))
+    Sheet.empty.updated(a1, "  pi/2 ").view shouldBe SheetView("Sheet1", List(CellView("A1", "pi/2", "½𝛑", None)))
   }
   it should "keep a cell that can't be parsed, with its error" in {
     val view = sheet("A1" -> "1 +").cell(a1)
@@ -61,7 +61,7 @@ class SheetSpec extends AnyFlatSpec with Matchers {
     error(sheet("A1" -> "1/3", "A1" -> "1 +"), "A1") shouldBe defined
   }
   it should "clear a cell given blank input" in {
-    sheet("A1" -> "1", "A1" -> "   ").view shouldBe SheetView(Nil)
+    sheet("A1" -> "1", "A1" -> "   ").view shouldBe SheetView("Sheet1", Nil)
   }
   it should "list cells in row then column order" in {
     sheet("B2" -> "2", "C1" -> "3", "A1" -> "1").view.cells.map(_.ref) shouldBe List("A1", "C1", "B2")
@@ -116,5 +116,24 @@ class SheetSpec extends AnyFlatSpec with Matchers {
       """   A   B
         |1  ⅓
         |2     √2""".stripMargin
+  }
+  it should "be called Sheet1 unless named" in {
+    Sheet.empty.name shouldBe "Sheet1"
+    Sheet.named("budget").name shouldBe "budget"
+    Sheet.named("budget").view shouldBe SheetView("budget", Nil)
+    an[IllegalArgumentException] should be thrownBy Sheet.named("my budget")
+    an[IllegalArgumentException] should be thrownBy Sheet.named("2024")
+  }
+  it should "resolve a reference that names this sheet" in {
+    val s = sheet("A1" -> "1/3", "B1" -> "Sheet1!A1 * 3")
+    display(s, "B1") shouldBe "1"
+    val t = Sheet.named("budget").updated(a1, "1/3").updated(CellRef("B1"), "budget!A1 + A1")
+    display(t, "B1") shouldBe "⅔"
+    t.cell(CellRef("C1")).error shouldBe None
+    t.updated(CellRef("C1"), "Sheet1!A1").cell(CellRef("C1")).error shouldBe Some("other sheets aren't supported yet: Sheet1!A1")
+  }
+  it should "find a cycle through a reference that names this sheet" in {
+    val s = sheet("A1" -> "Sheet1!B1", "B1" -> "A1")
+    s.cell(a1).error shouldBe Some("circular reference: A1 → B1 → A1")
   }
 }
