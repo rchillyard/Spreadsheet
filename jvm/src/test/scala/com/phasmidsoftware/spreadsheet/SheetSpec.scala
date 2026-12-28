@@ -78,6 +78,9 @@ class SheetSpec extends AnyFlatSpec with Matchers {
   it should "keep a root over a product with a reference exact (Number #1040)" in {
     display(sheet("A1" -> "3/2", "A2" -> "sqrt(A1 * 2)"), "A2") shouldBe "√3"
   }
+  it should "keep a product of sums with a root exact (Number #1047)" in {
+    display(sheet("A4" -> "sqrt(3)", "B1" -> "(1+A4)*(A4-1)"), "B1") shouldBe "2"
+  }
   it should "follow a chain of references, whatever order the cells were set in" in {
     val s = sheet("C1" -> "B1 + 1", "B1" -> "A1 * 2", "A1" -> "5")
     display(s, "C1") shouldBe "11"
