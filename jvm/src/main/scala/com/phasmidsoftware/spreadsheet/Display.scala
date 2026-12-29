@@ -25,7 +25,8 @@ object Display:
     * A value as a cell shows it.
     *
     * @param text what the cell shows.
-    * @param unit the unit it is shown in: the format's, or, if the format sets none, the value's own.
+    * @param unit the unit it is shown in: the format's, or, if the format sets none or one that can't
+    *             apply to the value, the value's own.
     * @param note why it isn't shown in the format's unit, if it can't be.
     */
   final case class Shown(text: String, unit: DisplayUnit = DisplayUnit.Plain, note: Option[String] = None)
@@ -41,20 +42,29 @@ object Display:
     */
   def shown(v: Eager, format: Format, width: Option[Int]): Shown =
     val unit = format.unit.getOrElse(DisplayUnit.Plain)
-    def as(note: String) = Shown(plain(v, format, width), unit, Some(note))
+    // The value in its own unit, as the format's can't apply to it, and why.
+    def as(reason: String) = Shown(plain(v, format, width), ownUnit(v), Some(s"set to ${name(unit)}, but $reason"))
     (unit, v) match {
       case (DisplayUnit.Plain, _) => Shown(plain(v, format, width), ownUnit(v))
       case (DisplayUnit.Percent, n: (WholeNumber | RationalNumber | Real)) =>
         // A percentage is always a decimal: 33.<3>%, never 100/3%.
         val decimal = format.copy(decimal = Some(true))
         val p = hundredfold(n)
-        if plain(p, decimal, width).contains('%') then as("its uncertainty is already shown as a percentage, so it isn't shown as one")
+        if plain(p, decimal, width).contains('%') then as("its uncertainty is already a percentage")
         else Shown(withSymbol(p, unit.symbol, decimal, width), unit)
-      case (DisplayUnit.Percent, _) => as("not a pure number, so not shown as a percentage")
+      case (DisplayUnit.Percent, _) => as("not a pure number")
       case (DisplayUnit.Radians, a: Angle) => Shown(plain(radians(a), format, width), unit)
       case (DisplayUnit.Degrees, a: Angle) => Shown(withSymbol(degrees(a), unit.symbol, format, width), unit)
-      case (_, _) => as("not an angle, so not shown in radians or degrees")
+      case (_, _) => as("not an angle")
     }
+
+  // A unit as a note names it.
+  private def name(unit: DisplayUnit): String = unit match {
+    case DisplayUnit.Plain => "none"
+    case DisplayUnit.Percent => "percent"
+    case DisplayUnit.Radians => "radians"
+    case DisplayUnit.Degrees => "degrees"
+  }
 
   /**
     * The unit `v` is shown in when its format sets none: an angle's, radians unless it is in degrees,

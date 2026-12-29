@@ -85,9 +85,10 @@ sees the same angle as before.
 
 With no unit set, a value is shown in its own: an angle in radians, anything else with none. The Unit
 menu shows which. A value that a unit doesn't apply to, such as 2 in degrees or √2 as a percentage, is
-shown without it, in grey, and the reason is given when the cell is selected. So is a value whose
-uncertainty is already written as a percentage (`9.81*` is ±0.005, written `±0.051%` once multiplied
-by 100), which would otherwise end in two percent signs.
+shown in its own unit instead, in grey, and the reason is given when the cell is selected. So is a
+value whose uncertainty is already written as a percentage (`9.81*` is ±0.005, written `±0.051%` once
+multiplied by 100), which would otherwise end in two percent signs. The Unit menu always shows the unit
+a cell is shown in, greyed when that isn't the one it was set to.
 
 ## Formulas
 
