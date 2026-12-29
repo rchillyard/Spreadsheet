@@ -31,6 +31,18 @@ class FormatSpec extends AnyFlatSpec with Matchers {
     """{"style":"DECIMAL"}""".fromJson[Format] shouldBe Right(Format(style = Some(Decimal)))
     """{"style":"roman"}""".fromJson[Format].isLeft shouldBe true
   }
+  it should "write its unit in JSON as the unit's symbol" in {
+    Format(unit = Some(DisplayUnit.Degrees)).toJson shouldBe """{"unit":"°"}"""
+    Format(unit = Some(DisplayUnit.Plain)).toJson shouldBe """{"unit":"none"}"""
+    DisplayUnit.values.foreach(u => Format(unit = Some(u)).toJson.fromJson[Format] shouldBe Right(Format(unit = Some(u))))
+    """{"unit":"furlong"}""".fromJson[Format].isLeft shouldBe true
+    """{"unit":""}""".fromJson[Format].isLeft shouldBe true
+  }
+  it should "take its unit from the format under it, if it sets none" in {
+    Format(decimal = Some(true)).over(Format(unit = Some(DisplayUnit.Percent))) shouldBe Format(decimal = Some(true), unit = Some(DisplayUnit.Percent))
+    Format(unit = Some(DisplayUnit.Degrees)).hides(Format(unit = Some(DisplayUnit.Percent))) shouldBe true
+    decimal.hides(Format(unit = Some(DisplayUnit.Percent))) shouldBe false
+  }
 
   behavior of "Formatting"
 

@@ -48,7 +48,7 @@ class SheetSpec extends AnyFlatSpec with Matchers {
     Sheet.empty.spreadsheet.render shouldBe ""
   }
   it should "evaluate a cell and keep what was typed" in {
-    Sheet.empty.updated(a1, "  pi/2 ").view shouldBe SheetView("Sheet1", List(CellView("A1", "pi/2", "½𝛑", None)))
+    Sheet.empty.updated(a1, "  pi/2 ").view shouldBe SheetView("Sheet1", List(CellView("A1", "pi/2", "½𝛑", None, unit = Some(DisplayUnit.Radians))))
   }
   it should "keep a cell that can't be parsed, with its error" in {
     val view = sheet("A1" -> "1 +").cell(a1)
@@ -57,7 +57,7 @@ class SheetSpec extends AnyFlatSpec with Matchers {
     view.error shouldBe defined
   }
   it should "replace a cell's value or error" in {
-    sheet("A1" -> "1 +", "A1" -> "1/3").cell(a1) shouldBe CellView("A1", "1/3", "⅓", None)
+    sheet("A1" -> "1 +", "A1" -> "1/3").cell(a1) shouldBe CellView("A1", "1/3", "⅓", None, unit = Some(DisplayUnit.Plain))
     error(sheet("A1" -> "1/3", "A1" -> "1 +"), "A1") shouldBe defined
   }
   it should "clear a cell given blank input" in {

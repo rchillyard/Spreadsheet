@@ -1,13 +1,39 @@
 {
-  "rules": [
+  "rules" : [
     {
-      "range": "C:C",
-      "format": {
-        "decimal": true
+      "range" : "C:C",
+      "format" : {
+        "decimal" : true
+      }
+    },
+    {
+      "range" : "B85:C87",
+      "format" : {
+        "unit" : "°"
+      }
+    },
+    {
+      "range" : "B88:C88",
+      "format" : {
+        "unit" : "rad"
+      }
+    },
+    {
+      "range" : "B89:C90",
+      "format" : {
+        "unit" : "%"
+      }
+    },
+    {
+      "range" : "B91:C91",
+      "format" : {
+        "unit" : "°"
       }
     }
   ],
-  "widths": {
-    "C": 22
+  "widths" : {
+    "A" : 25,
+    "C" : 22,
+    "D" : 37
   }
 }

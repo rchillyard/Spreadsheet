@@ -12,6 +12,14 @@ class DisplaySpec extends AnyFlatSpec with Matchers {
   private def show(input: String, format: Format = Format.empty, width: Option[Int] = None): String =
     Display(Sheet.evaluate(input).toOption.get, format, width)
 
+  private def shown(input: String, format: Format = Format.empty, width: Option[Int] = None): Display.Shown =
+    Display.shown(Sheet.evaluate(input).toOption.get, format, width)
+
+  private val percent = Format(unit = Some(DisplayUnit.Percent))
+  private val degrees = Format(unit = Some(DisplayUnit.Degrees))
+  private val radians = Format(unit = Some(DisplayUnit.Radians))
+  private val decimals = Format(decimal = Some(true))
+
   behavior of "Display"
 
   it should "show a value as Number renders it, with no format" in {
@@ -41,8 +49,9 @@ class DisplaySpec extends AnyFlatSpec with Matchers {
     show("1/97", Format(decimal = Some(true))) shouldBe "0.01030927835051546≈"
   }
   it should "show a value with no decimal as it is written" in {
-    show("i", Format(decimal = Some(true))) shouldBe "√-1"
-    show("i", Format(decimal = Some(true)), Some(2)) shouldBe "##"
+    show("i", Format(decimal = Some(true))) shouldBe "i"
+    show("1 + 2i", Format(decimal = Some(true)), Some(6)) shouldBe "(1+2i)"
+    show("1 + 2i", Format(decimal = Some(true)), Some(5)) shouldBe "#####"
   }
   it should "fit a column's width" in {
     show("1 + sqrt(3)", width = Some(12)) shouldBe "(1 + √3)"
@@ -52,5 +61,54 @@ class DisplaySpec extends AnyFlatSpec with Matchers {
   it should "fall back to Number's style where the format's doesn't fit" in {
     show("1/3", Format(style = Some(Decimal), vulgar = Some(false)), Some(4)) shouldBe "⅓"
     show("1/3", Format(style = Some(Decimal), vulgar = Some(false)), Some(5)) shouldBe "0.<3>"
+  }
+  it should "show a value as a percentage" in {
+    show("1/4", percent) shouldBe "25%"
+    show("1/8", percent) shouldBe "12.5%"
+    show("1/3", percent) shouldBe "33.<3>%"
+    show("1/3", percent.over(decimals)) shouldBe "33.<3>%"
+    show("1/97", percent) shouldBe "1.0309278350515465≈%"
+    show("2", percent) shouldBe "200%"
+    show("0.0625", percent) shouldBe "6.25%"
+  }
+  it should "show an angle in degrees" in {
+    show("pi/2", degrees) shouldBe "90°"
+    show("pi/6", degrees) shouldBe "30°"
+    show("-pi/4", degrees) shouldBe "-45°"
+    show("2*pi", degrees) shouldBe "360°"
+    show("pi/7", degrees) shouldBe "180/7°"
+    show("pi/7", degrees.over(decimals)) shouldBe "25.<714285>°"
+  }
+  it should "show an angle in radians as Number writes it" in {
+    show("pi/2", radians) shouldBe "½𝛑"
+    show("pi/2", radians.over(decimals)) shouldBe "1.570796326794897≈"
+  }
+  it should "fit a value and its unit's symbol in the column's width" in {
+    show("1/3", percent.over(decimals), Some(8)) shouldBe "33.<3>%"
+    show("2/3", percent.over(decimals), Some(6)) shouldBe "66.7*%"
+    show("pi/7", degrees.over(decimals), Some(5)) shouldBe "26.*°"
+    show("1/4", percent, Some(1)) shouldBe "#"
+  }
+  it should "note a value that can't be shown in its unit, and show it without the unit" in {
+    shown("2", degrees) shouldBe Display.Shown("2", DisplayUnit.Degrees, Some("not an angle, so not shown in radians or degrees"))
+    shown("1/3", radians) shouldBe Display.Shown("⅓", DisplayUnit.Radians, Some("not an angle, so not shown in radians or degrees"))
+    val notPure = Some("not a pure number, so not shown as a percentage")
+    shown("pi", percent) shouldBe Display.Shown("𝛑", DisplayUnit.Percent, notPure)
+    shown("sqrt(2)", percent) shouldBe Display.Shown("√2", DisplayUnit.Percent, notPure)
+    shown("e", percent) shouldBe Display.Shown("e", DisplayUnit.Percent, notPure)
+    shown("1 + sqrt(3)", percent).note shouldBe notPure
+  }
+  it should "show a measurement as a percentage, unless its uncertainty already is one" in {
+    // A Gaussian uncertainty is never written as a percentage; a box one, here 100 × 9.81*, is: 981.0±0.051%.
+    show("9.810(5)", percent) shouldBe "981.0(5)%"
+    shown("9.81*", percent).note shouldBe Some("its uncertainty is already shown as a percentage, so it isn't shown as one")
+    shown("pi/2", degrees).note shouldBe None
+  }
+  it should "say which unit a value is shown in: the format's, or, if it sets none, the value's own" in {
+    shown("pi/2").unit shouldBe DisplayUnit.Radians
+    shown("pi/2", Format(unit = Some(DisplayUnit.Plain))).unit shouldBe DisplayUnit.Radians
+    shown("1/3").unit shouldBe DisplayUnit.Plain
+    shown("pi/2", degrees).unit shouldBe DisplayUnit.Degrees
+    shown("1/4", percent).unit shouldBe DisplayUnit.Percent
   }
 }

@@ -20,8 +20,13 @@ object Api:
     * @param input   what the user typed, e.g. "pi/2" or "A1 * 2".
     * @param display the value as Number renders it, e.g. "½𝛑", or empty if `error` is set.
     * @param error   why `input` could not be parsed, if it could not.
+    * @param note    why the value is shown otherwise than its format asks, if it is: for example, a value
+    *                that is not an angle, in a cell to be shown in degrees.
+    * @param unit    the unit the value is shown in, if it has a value: the one its format sets, or, if that
+    *                sets none, the value's own (radians for an angle, none for a number). The browser can't
+    *                tell an angle from a number, so the format bar shows this.
     */
-  final case class CellView(ref: String, input: String, display: String, error: Option[String])
+  final case class CellView(ref: String, input: String, display: String, error: Option[String], note: Option[String] = None, unit: Option[DisplayUnit] = None)
 
   object CellView:
     given JsonCodec[CellView] = DeriveJsonCodec.gen

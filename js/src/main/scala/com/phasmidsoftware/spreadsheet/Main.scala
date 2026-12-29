@@ -17,7 +17,11 @@ import scala.util.{Failure, Success, Try}
   *
   * Drag across cells, or shift-click, to select a block; click a column letter or a row number to select
   * the whole column or row (shift-click to extend). The format bar applies to the selection: show values
-  * exactly or as decimals, choose how fractions are written, and, for whole columns, fix their width.
+  * exactly or as decimals, choose how fractions are written and the unit values are shown in, and, for
+  * whole columns, fix their width.
+  *
+  * Drag the right edge of a column's letter to set its width, or double-click it to let the column fit its
+  * contents again. Text in a column with a width wraps, and its row grows to fit.
   */
 object Main:
   private val minRows = 20
@@ -32,6 +36,9 @@ object Main:
   private val selection: Var[CellRange] = Var(CellRange("A1"))
   // Whether the mouse is down on a cell, extending the selection as it moves.
   private val dragging: Var[Boolean] = Var(false)
+  // The column edge being dragged, if one is, and the width shown for it while it is.
+  private val resizing: Var[Option[Resize]] = Var(None)
+  private val preview: Var[Option[(Column, Double)]] = Var(None)
   private val draft: Var[String] = Var("")
   // The sheet's name, as the server has it.
   private val sheetName: Var[String] = Var("")
@@ -48,7 +55,13 @@ object Main:
     div(
       FetchStream.get(url("sheet")).recoverToTry --> (received(_)),
       requests.events.flatMapSwitch(_()) --> (received(_)),
-      documentEvents(_.onMouseUp) --> (_ => dragging.set(false)),
+      documentEvents(_.onMouseUp) --> { _ =>
+        dragging.set(false)
+        resizing.now().foreach(endResize)
+      },
+      documentEvents(_.onMouseMove) --> { e =>
+        resizing.now().foreach(r => preview.set(Some(r.column -> (r.from + e.clientX - r.x).max(characterWidth))))
+      },
       headerTag(
         h1("Number Spreadsheet", span(cls("sheet-name"), child.text <-- sheetName.signal)),
         div(cls("bar"), span(cls("ref"), child.text <-- anchor.signal.map(_.name)), formula),
@@ -82,6 +95,11 @@ object Main:
     val decimals: Signal[Boolean] = current.map(_.decimal.contains(true))
     val fractionTip = "How a fraction is written when values are shown exactly. Not used for decimals."
     val columns: Signal[Option[Seq[Column]]] = selection.signal.map(_.wholeColumns)
+    // The unit the anchor cell is shown in, as the server says: with none set, an angle's is radians.
+    // A cell with no value has only its format's.
+    val unit: Signal[DisplayUnit] = cells.signal.combineWith(anchor.signal, current).map { (cs, ref, f) =>
+      cs.get(ref.name).flatMap(_.unit).orElse(f.unit).getOrElse(DisplayUnit.Plain)
+    }
     val width: Signal[String] = formatting.signal.combineWith(columns).map { (f, cs) =>
       cs.flatMap(_.headOption).flatMap(f.widthOf).fold("")(_.toString)
     }
@@ -120,6 +138,15 @@ object Main:
         " ⅓ glyphs"
       ),
       label(
+        "Unit ",
+        title("The unit values are shown in. It changes how they look, not what they are."),
+        select(
+          DisplayUnit.values.toSeq.map(u => option(value(u.toString.toLowerCase), unitName(u))),
+          value <-- unit.map(_.toString.toLowerCase),
+          onChange.mapToValue --> (v => applyFormat(Format(unit = DisplayUnit.values.find(_.toString.equalsIgnoreCase(v)))))
+        )
+      ),
+      label(
         "Width ",
         input(
           typ("number"), minAttr("1"), maxAttr(Formatting.maxWidth.toString), cls("width"),
@@ -133,11 +160,20 @@ object Main:
       button("Clear formats", onClick --> (_ => clearFormats()))
     )
 
+  // How the format bar names a unit.
+  private def unitName(u: DisplayUnit): String = u match {
+    case DisplayUnit.Plain => "none"
+    case DisplayUnit.Percent => "percent (%)"
+    case DisplayUnit.Radians => "radians"
+    case DisplayUnit.Degrees => "degrees (°)"
+  }
+
   private def messageLine: HtmlElement =
     val message: Signal[Either[String, String]] =
       problem.signal.combineWith(anchor.signal, cells.signal).map { (p, ref, cs) =>
         p.map(Left(_))
           .orElse(cs.get(ref.name).flatMap(_.error).map(e => Left(s"${ref.name}: $e")))
+          .orElse(cs.get(ref.name).flatMap(_.note).map(n => Right(s"${ref.name}: $n")))
           .getOrElse(Right("Values stay exact where Number can keep them so: try 1/3 + 1/6, sqrt(2) or pi/2, and refer to other cells, as in A1 + B2."))
       }
     div(cls("message"), cls("error") <-- message.map(_.isLeft), child.text <-- message.map(_.merge))
@@ -165,9 +201,51 @@ object Main:
         val from = if e.shiftKey then anchor.now().column else column
         if !e.shiftKey then selectCell(CellRef(1, column))
         selection.set(CellRange.columns(from, column))
-        formula.ref.focus()
-      }
+        focus(formula)
+      },
+      // The column's right edge: drag it to set the width, double-click it to fit the contents.
+      div(
+        cls("resize"),
+        title("Drag to set the column's width; double-click to fit its contents"),
+        onMouseDown --> { e =>
+          e.preventDefault()
+          e.stopPropagation()
+          val header = e.target.asInstanceOf[dom.html.Element].parentElement
+          resizing.set(Some(Resize(column, e.clientX, header.clientWidth - cellPadding)))
+        },
+        onDblClick --> { e =>
+          e.stopPropagation()
+          setWidths(columnsFor(column), None)
+        }
+      )
     )
+
+  /**
+    * A drag of a column's right edge.
+    *
+    * @param column the column whose edge is dragged.
+    * @param x      where the drag started.
+    * @param from   the column's width then, in pixels, without its padding.
+    */
+  private final case class Resize(column: Column, x: Double, from: Double)
+
+  // Set the width of the dragged column, in whole characters, and of the other selected columns with it.
+  private def endResize(r: Resize): Unit =
+    resizing.set(None)
+    preview.now() match {
+      case Some((column, px)) if column == r.column =>
+        val width = (px / characterWidth).round.toInt.max(1).min(Formatting.maxWidth)
+        if formatting.now().widthOf(column).contains(width) then preview.set(None)
+        else setWidths(columnsFor(column), Some(width))
+      case _ => preview.set(None)
+    }
+
+  // The columns a change to `column`'s width applies to: the selected columns, if it is one of them.
+  private def columnsFor(column: Column): String =
+    selection.now() match {
+      case range if range.wholeColumns.exists(_.contains(column)) => range.name
+      case _ => column.name
+    }
 
   private def rowHeader(row: Int, formula: Input): HtmlElement =
     th(
@@ -179,7 +257,7 @@ object Main:
         val from = if e.shiftKey then anchor.now().row else row
         if !e.shiftKey then selectCell(CellRef(row, Column(1)))
         selection.set(CellRange.rows(from, row))
-        formula.ref.focus()
+        focus(formula)
       }
     )
 
@@ -190,9 +268,10 @@ object Main:
       cls("in-range") <-- selection.signal.map(_.contains(ref)),
       cls("error") <-- view.map(_.exists(_.error.isDefined)),
       cls("text") <-- view.map(_.exists(_.input.startsWith("'"))),
+      cls("noted") <-- view.map(_.exists(_.note.isDefined)),
       cls("fixed") <-- formatting.signal.map(_.widthOf(ref.column).isDefined),
       styleAttr <-- widthStyle(ref.column),
-      title <-- view.map(_.flatMap(_.error).getOrElse("")),
+      title <-- view.map(_.flatMap(v => v.error.orElse(v.note)).getOrElse("")),
       child.text <-- view.map(_.fold("")(v => if v.error.isDefined then "#ERR" else v.display)),
       onMouseDown --> { e =>
         e.preventDefault()
@@ -200,14 +279,36 @@ object Main:
         else
           selectCell(ref)
           dragging.set(true)
-        formula.ref.focus()
+        focus(formula)
       },
       onMouseEnter --> { _ => if dragging.now() then selection.set(CellRange.block(anchor.now(), ref)) }
     )
 
-  // A column with a width is that many characters wide, in a monospaced font (see index.html).
+  // A column with a width is that many characters wide, in the monospaced font its numbers are shown in
+  // (see index.html), whatever font each cell is in; while its edge is dragged, it is as wide as the drag.
   private def widthStyle(column: Column): Signal[String] =
-    formatting.signal.map(_.widthOf(column).fold("")(w => s"width: ${w}ch; min-width: ${w}ch; max-width: ${w}ch;"))
+    formatting.signal.combineWith(preview.signal).map { (f, p) =>
+      val px = p.collect { case (`column`, px) => px }.orElse(f.widthOf(column).map(_ * characterWidth))
+      px.fold("")(w => s"width: ${w}px; min-width: ${w}px; max-width: ${w}px;")
+    }
+
+  // A cell's padding, left and right, in pixels (see index.html).
+  private val cellPadding = 16
+
+  // The width of a character in the monospaced font numbers are shown in, in pixels.
+  private lazy val characterWidth: Double =
+    val probe = dom.document.createElement("span").asInstanceOf[dom.html.Span]
+    probe.className = "measure"
+    probe.textContent = "0" * 100
+    dom.document.body.appendChild(probe)
+    val width = probe.getBoundingClientRect().width / 100
+    dom.document.body.removeChild(probe)
+    width
+
+  // Put the cursor in the formula bar without scrolling to it. Scrolling would move the grid under a mouse
+  // that is still down, and the cells it passed over would be added to the selection as if dragged.
+  private def focus(formula: Input): Unit =
+    formula.ref.focus(new dom.FocusOptions { preventScroll = true })
 
   private def selectCell(ref: CellRef): Unit =
     anchor.set(ref)
@@ -228,9 +329,11 @@ object Main:
     send(FetchStream(_.DELETE, url(s"formats/${selection.now().name}")))
 
   private def setWidth(width: Option[Int]): Unit =
-    selection.now().wholeColumns.flatMap(_.headOption).foreach { _ =>
-      send(FetchStream.put(url(s"columns/${selection.now().name}/width"), _.body(WidthUpdate(width).toJson), json))
-    }
+    selection.now().wholeColumns.flatMap(_.headOption).foreach(_ => setWidths(selection.now().name, width))
+
+  // Set the width of a column, or of a range of whole columns such as B:D.
+  private def setWidths(columns: String, width: Option[Int]): Unit =
+    send(FetchStream.put(url(s"columns/$columns/width"), _.body(WidthUpdate(width).toJson), json))
 
   private def send(request: => EventStream[String]): Unit = requests.emit(() => request.recoverToTry)
 
@@ -243,7 +346,10 @@ object Main:
   private def rightOf(ref: CellRef): CellRef =
     if ref.column.index < Column.size then CellRef(ref.row, Column(ref.column.index + 1)) else ref
 
-  private def received(response: Try[String]): Unit = response match {
+  private def received(response: Try[String]): Unit =
+    // A dragged width is shown until the sheet comes back with it, or with why it wasn't set.
+    if resizing.now().isEmpty then preview.set(None)
+    response match {
     case Success(body) =>
       body.fromJson[SheetView] match {
         case Right(sheet) =>
@@ -254,4 +360,4 @@ object Main:
         case Left(_) => problem.set(Some(s"The server said: $body"))
       }
     case Failure(e) => problem.set(Some(s"Can't reach the server: ${e.getMessage}"))
-  }
+    }

@@ -48,7 +48,10 @@ object SpreadsheetServer extends ZIOAppDefault:
         case Right(a) => f(a)
       }
 
-    Routes(
+    // NOTE every response says not to keep it. The UI's files come from the classpath with a fixed date
+    // (2010) and no other caching headers, so a browser guesses they won't change for a long time, and
+    // goes on running the old main.js after the server is rebuilt. The sheet changes, too.
+    (Routes(
       Method.GET / Root -> Handler.fromResource("public/index.html"),
       Method.GET / Api.prefix / "sheet" -> handler(sheet.get.map(s => json(s.view))),
       Method.PUT / Api.prefix / "cells" / string("ref") -> handler { (name: String, request: Request) =>
@@ -79,7 +82,7 @@ object SpreadsheetServer extends ZIOAppDefault:
         }
       }
     ).handleError(e => Response.internalServerError(Option(e.getMessage).getOrElse(e.toString))) ++
-      Routes.serveResources(Path.empty, "public")
+      Routes.serveResources(Path.empty, "public")) @@ Middleware.addHeader(Header.CacheControl.NoStore)
 
   private def json(view: SheetView): Response = Response.json(view.toJson)
 

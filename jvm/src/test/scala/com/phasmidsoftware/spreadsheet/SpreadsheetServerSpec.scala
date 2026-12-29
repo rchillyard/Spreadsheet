@@ -33,6 +33,13 @@ class SpreadsheetServerSpec extends AnyFlatSpec with Matchers {
 
   behavior of "SpreadsheetServer"
 
+  it should "serve the UI, and tell the browser not to keep it" in {
+    val f = Fixture()
+    for path <- Seq("/", "/main.js", "/api/sheet") do
+      val response = run(f.routes.runZIO(Request.get(URL.decode(path).toOption.get)))
+      if path != "/main.js" then response.status shouldBe Status.Ok // main.js is there only once Scala.js has built it
+      response.header(Header.CacheControl) shouldBe Some(Header.CacheControl.NoStore)
+  }
   it should "set a cell, and save the sheet" in {
     val f = Fixture()
     val v = f.view(Request.put(url("cells/A1"), Body.fromString(CellUpdate("1/3").toJson)))

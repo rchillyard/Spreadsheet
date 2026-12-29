@@ -80,3 +80,12 @@
 'F₂₀,B78 + B79,B80
 'F₂₀ / F₁₉,B80/B79,B81,'close to 𝛗 …
 '… less 𝛗,B81 - 𝛗,B82,"'… and the difference, exactly"
+
+"'Units: a unit changes how a value is shown, not the value"
+'A right angle,pi/2,B85,'shown in degrees
+'A seventh of a half-turn,pi/7,B86,'in degrees: 180/7 exactly
+'Their sum,B85 + B86,B87,'still an angle
+'The same sum,B87,B88,'in radians: a multiple of 𝛑
+'Massachusetts sales tax,0.0625,B89,'shown as a percentage
+'One third,1/3,B90,'as a percentage
+'Not an angle,2,B91,"'in degrees: shown without the unit, and greyed"

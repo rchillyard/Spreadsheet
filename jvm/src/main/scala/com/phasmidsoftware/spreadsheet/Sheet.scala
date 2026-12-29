@@ -141,7 +141,9 @@ object Sheet:
 
     def cell(ref: CellRef, input: String): CellView = value(ref) match {
       case _ if Sheet.isText(input) => CellView(ref.name, input, Sheet.text(input), None)
-      case Right(v) => CellView(ref.name, input, Display(v, formatting.formatOf(ref), formatting.widthOf(ref.column)), None)
+      case Right(v) =>
+        val shown = Display.shown(v, formatting.formatOf(ref), formatting.widthOf(ref.column))
+        CellView(ref.name, input, shown.text, None, shown.note, Some(shown.unit))
       case Left(e) => CellView(ref.name, input, "", Some(e))
     }
 

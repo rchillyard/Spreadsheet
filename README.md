@@ -32,8 +32,8 @@ Escape abandons the edit. Start an input with an apostrophe to make it text, as 
 
 `examples/showcase.csv` shows off Number in a sheet, with examples drawn from its worksheets: fractions
 that stay exact, roots, the golden ratio, π, e and i, measurements that carry their error, Newton's
-method for √2, and Fibonacci numbers tending to 𝛗. Column C shows each value as a decimal, so the
-exact and the decimal forms sit side by side.
+method for √2, Fibonacci numbers tending to 𝛗, and angles and percentages shown in units. Column C
+shows each value as a decimal, so the exact and the decimal forms sit side by side.
 
 ```
 sbt "spreadsheetJVM/run examples/showcase.csv"
@@ -57,6 +57,7 @@ selection:
 | Show | **exactly**, as Number writes the value (`⅓`, `½𝛑`, `√2`), or **as decimals** (`0.<3>`, `1.571*`). A fraction is an exact decimal, its repeating digits in angle brackets, where that fits; otherwise it is approximate |
 | Fractions | **Auto** (`1.5`, `22/7`), **Fraction** (`3/2`) or **Decimal** (`3.<142857>`) |
 | ⅓ glyphs | whether a fraction with a glyph of its own is written with it: `⅓` or `1/3`. Number uses the glyph in every style, so turn this off to see `1/3` as `0.<3>` |
+| Unit | the unit values are shown in: **none**, **percent**, **radians** or **degrees**. See below |
 | Width | for whole columns only: the column's width in characters. Values are fitted to it, and `######` shows that one doesn't fit, as in other spreadsheets. Leave it empty to let the column fit its contents |
 
 **Clear formats** puts the selection back to the defaults.
@@ -64,6 +65,29 @@ selection:
 Formats are applied in turn, as in other spreadsheets: each setting of a cell comes from the last
 format applied to a range that includes it. Formatting a whole column or row also covers cells filled
 in later. A decimal in a column with no width is shown to 20 characters.
+
+To set a column's width with the mouse, drag the right edge of its letter; if whole columns are
+selected, dragging the edge of one of them sets them all. Double-click the edge to let the column fit
+its contents again. Text in a column with a width wraps, and its row grows to fit; numbers are never
+wrapped, only shortened.
+
+### Units
+
+A unit changes how a value is shown, not the value: a formula that refers to a cell shown in degrees
+sees the same angle as before.
+
+| Unit | Shows | Applies to |
+|------|-------|------------|
+| none | the value as Number gives it | anything |
+| percent | hundredths, always as a decimal: ⅓ is `33.<3>%`, 0.0625 is `6.25%` | pure numbers: whole, rational or real |
+| radians | the angle as a multiple of 𝛑: `½𝛑` | angles |
+| degrees | the angle in degrees: ½𝛑 is `90°`, 𝛑/7 is `180/7°` | angles |
+
+With no unit set, a value is shown in its own: an angle in radians, anything else with none. The Unit
+menu shows which. A value that a unit doesn't apply to, such as 2 in degrees or √2 as a percentage, is
+shown without it, in grey, and the reason is given when the cell is selected. So is a value whose
+uncertainty is already written as a percentage (`9.81*` is ±0.005, written `±0.051%` once multiplied
+by 100), which would otherwise end in two percent signs.
 
 ## Formulas
 
@@ -107,12 +131,14 @@ The build is an sbt cross-project, because Number runs only on the JVM:
 
 The server holds one spreadsheet:
 
-- `GET /api/sheet` returns the sheet's name, every non-empty cell (shown in its format), and the
-  formats and column widths.
+- `GET /api/sheet` returns the sheet's name, every non-empty cell (shown in its format, with the unit
+  it is shown in, and a `note` if it can't be shown in its format's unit), and the formats and column
+  widths. Every response tells the browser not to keep it, so a rebuilt UI is seen on the next reload.
 - `PUT /api/cells/A1` with `{"input": "1/3"}` sets cell A1 (an empty input clears it).
 - `POST /api/formats` with `{"range": "B:B", "format": {"decimal": true}}` applies a format to a range;
   the settings it leaves out are not changed. `format` may have `decimal` (true or false), `style`
-  (`auto`, `fraction` or `decimal`) and `vulgar` (true or false).
+  (`auto`, `fraction` or `decimal`), `vulgar` (true or false) and `unit` (`"none"`, `"%"`, `"rad"` or
+  `"°"`).
 - `DELETE /api/formats/A1:C5` clears the formats of a range.
 - `PUT /api/columns/B/width` (or `/api/columns/B:D/width`) with `{"width": 12}` sets the width of
   columns; `{}` lets them fit their contents again.

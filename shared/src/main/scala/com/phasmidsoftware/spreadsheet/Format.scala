@@ -32,6 +32,47 @@ object FractionStyle:
   )
 
 /**
+  * The unit a value is shown in. It changes how the value is shown, not the value: a formula that refers
+  * to a cell shown in degrees sees the same angle as before.
+  *
+  * For now there are only the units that Number's values can already be shown in. Once Number reads
+  * quantities in formulas, such as `9.81 m/s²`, a unit will be any that Number's units grammar reads, and
+  * a value will be converted to it.
+  *
+  * @param symbol how the unit is written after a value, and in JSON.
+  */
+enum DisplayUnit(val symbol: String):
+  /**
+    * No unit: the value as Number gives it. An angle is a multiple of 𝛑 (`½𝛑`), which is radians.
+    */
+  case Plain extends DisplayUnit("")
+
+  /**
+    * Hundredths, of a pure number (whole, rational or real), always as a decimal: ⅓ is `33.<3>%`.
+    */
+  case Percent extends DisplayUnit("%")
+
+  /**
+    * An angle in radians: `½𝛑`, or `1.570796326794897≈` as a decimal.
+    */
+  case Radians extends DisplayUnit("rad")
+
+  /**
+    * An angle in degrees: ½𝛑 is `90°`.
+    */
+  case Degrees extends DisplayUnit("°")
+
+object DisplayUnit:
+  /**
+    * A unit is written in JSON as its symbol, so that units Number reads later can be written the same
+    * way. No unit is written as "none".
+    */
+  given JsonCodec[DisplayUnit] = JsonCodec.string.transformOrFail(
+    s => if s == "none" then Right(Plain) else values.find(u => u != Plain && u.symbol == s).toRight(s"invalid unit: '$s'"),
+    u => if u == Plain then "none" else u.symbol
+  )
+
+/**
   * How the value in a cell is shown. Each setting is optional: one left unset is taken from the formats
   * applied before, and in the end from Number's own rendering.
   *
@@ -40,19 +81,22 @@ object FractionStyle:
   * @param style   how a fraction is written.
   * @param vulgar  whether a fraction with a glyph of its own is written with it: `⅓` rather than `1/3`.
   *                NOTE Number uses the glyph in every style, so turn this off to see 1/3 as 0.<3>.
+  * @param unit    the unit the value is shown in.
   */
-final case class Format(decimal: Option[Boolean] = None, style: Option[FractionStyle] = None, vulgar: Option[Boolean] = None):
+final case class Format(decimal: Option[Boolean] = None, style: Option[FractionStyle] = None, vulgar: Option[Boolean] = None, unit: Option[DisplayUnit] = None):
 
   /**
     * This format, with any setting it leaves unset taken from `under`.
     */
-  def over(under: Format): Format = Format(decimal.orElse(under.decimal), style.orElse(under.style), vulgar.orElse(under.vulgar))
+  def over(under: Format): Format =
+    Format(decimal.orElse(under.decimal), style.orElse(under.style), vulgar.orElse(under.vulgar), unit.orElse(under.unit))
 
   /**
     * Whether this format sets every setting that `that` sets, so that `that` makes no difference under it.
     */
   def hides(that: Format): Boolean =
-    (that.decimal.isEmpty || decimal.isDefined) && (that.style.isEmpty || style.isDefined) && (that.vulgar.isEmpty || vulgar.isDefined)
+    (that.decimal.isEmpty || decimal.isDefined) && (that.style.isEmpty || style.isDefined) &&
+      (that.vulgar.isEmpty || vulgar.isDefined) && (that.unit.isEmpty || unit.isDefined)
 
   /**
     * Whether this format sets nothing.
@@ -65,7 +109,7 @@ object Format:
   /**
     * Every setting at Number's default: the format a cell has when nothing has been applied to it.
     */
-  val default: Format = Format(Some(false), Some(FractionStyle.Auto), Some(true))
+  val default: Format = Format(Some(false), Some(FractionStyle.Auto), Some(true), Some(DisplayUnit.Plain))
 
   given JsonCodec[Format] = DeriveJsonCodec.gen
 
