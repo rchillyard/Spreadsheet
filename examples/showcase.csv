@@ -9,83 +9,96 @@
 'Five twelfths,3/4 - 1/3,B9
 'Two to the hundredth,2^100,B10,'integers have no limit
 'Division by zero,1/0,B11
+'Minus one over zero,-1/0,B12
+"'A repeating decimal, typed",3.<142857>,B13,'read back as 22/7 exactly
 
 'Roots
-'The square root of 2,sqrt(2),B14,"'kept as a root, not 1.414…"
-'…squared,B14^2,B15,'refers to the cell above: back to exactly 2
-'A cube root (∛27),∛27,B16
-'A fourth root (∜16),∜16,B17
-'Conjugate surds: (1 + √3) * (√3 - 1),(1 + √3) * (√3 - 1),B18,'(√3)² − 1² = 2
-'One over root 2,1/B14,B19,'the same as √½
+'The square root of 2,sqrt(2),B16,"'kept as a root, not 1.414…"
+'…squared,B16^2,B17,'refers to the cell above: back to exactly 2
+'A cube root (∛27),∛27,B18
+'A fourth root (∜16),∜16,B19
+'Conjugate surds: (1 + √3) * (√3 - 1),(1 + √3) * (√3 - 1),B20,'(√3)² − 1² = 2
+'One over root 2,1/B16,B21,'the same as √½
+'√2 × √8,B16 * sqrt(8),B22,'two roots combine: √16 = 4
+'√2 × √3,B16 * sqrt(3),B23,'and stay a root when they don't: √6
 
 'The golden ratio
-'𝛗,𝛗,B22,'the root of x² = x + 1
-"'𝛙, its conjugate",𝛙,B23,'the other root
-'𝛗 + 𝛙,𝛗 + 𝛙,B24,'the roots sum to 1…
-'𝛗 × 𝛙,𝛗 * 𝛙,B25,'…and multiply to −1
-'𝛗²,𝛗^2,B26,'which is 𝛗 + 1: ½(3 + √5)
-'1/𝛗,1/𝛗,B27,'which is 𝛗 − 1: ½(√5 − 1)
+'𝛗,𝛗,B26,'the root of x² = x + 1
+"'𝛙, its conjugate",𝛙,B27,'the other root
+'𝛗 + 𝛙,B26 + B27,B28,'the roots sum to 1…
+'𝛗 × 𝛙,B26 * B27,B29,'…and multiply to −1
+'𝛗²,B26^2,B30,'which is 𝛗 + 1: ½(3 + √5)
+'𝛗² − 𝛗,B30 - B26,B31,"'exactly 1, as x² = x + 1 says"
+'1/𝛗,1/𝛗,B32,'which is 𝛗 − 1: ½(√5 − 1)
 
 "'π, e and i"
-'Half π,pi/2,B30
-'A sixth of π,𝛑/6,B31
-'cos(π/4),cos(pi/4),B32
-'sin(π/2),sin(pi/2),B33
-'cos(π),cos(pi),B34
-'e,e,B35
-'ln(e³),ln(e^3),B36
-'exp(ln 2),exp(ln(2)),B37
-'i,i,B38,'the square root of −1: it has no decimal
-'i²,B38^2,B39
-'(1 + i)(1 − i),(1 + i) * (1 - i),B40
-'Euler's identity,e^(i𝛑) + 1,B41,'e^(i𝛑) = −1
+'Half π,pi/2,B35
+'A sixth of π,𝛑/6,B36
+'cos(π/4),cos(pi/4),B37
+'sin(π/2),sin(pi/2),B38
+'cos(π),cos(pi),B39
+'sin(π/6),sin(B36),B40,'refers to π/6 above: exactly ½
+'sin(π/3),sin(2 * B36),B41,"'√¾, that is ½√3"
+'cos(5π/6),cos(5 * B36),B42
+'e,e,B43
+'ln(e³),ln(e^3),B44
+'exp(ln 2),exp(ln(2)),B45
+'i,i,B46,'the square root of −1: it has no decimal
+'i²,B46^2,B47
+'(1 + i)(1 − i),(1 + i) * (1 - i),B48
+'√−4,sqrt(-4),B49,'a root of a negative number is imaginary
+'(1 + 2i)(1 − 2i),(1 + 2i) * (1 - 2i),B50,'1² + 2² = 5
+'Euler's identity,e^(i𝛑) + 1,B51,'e^(i𝛑) = −1
 
 'Measurements carry their error,,,'a numeral such as 9.810(5) means 9.810 ± 0.005
 "'Foucault pendulum: g, in m/s²",9.810(5)
 "'Its period T, in s",16.50(5)
-"'Its length g(T/2π)², in m",B44 * (B45 / (2 * pi))^2,,'the error follows the arithmetic
+"'Its length g(T/2π)², in m",B54 * (B55 / (2 * pi))^2,,'the error follows the arithmetic
 "'π, as measured",3.1415927(12)
 'The fine-structure constant α,0.0072973525693(11)
-'π × α,B47 * B48
+'π × α,B57 * B58
+'A starred numeral,9.81*,,'9.81 ± 0.005: half a unit in its last place
+'An interval,67.65±0.61%,,"'a ± states the bounds, here as a percentage"
 
 'Newton's method for √2,,,"'each x is (x + 2/x)/2, from the x above"
-'x₀,1,B52,'a first guess
-'x₁,(B52 + 2/B52)/2,B53,'every step exact; the correct digits double each time
-'x₂,(B53 + 2/B53)/2,B54
-'x₃,(B54 + 2/B54)/2,B55
-'x₄,(B55 + 2/B55)/2,B56
-'x₅,(B56 + 2/B56)/2,B57
-'x₅² − 2,B57^2 - 2,B58,'exactly how far x₅² is from 2
+'x₀,1,B64,'a first guess
+'x₁,(B64 + 2/B64)/2,B65,'every step exact; the correct digits double each time
+'x₂,(B65 + 2/B65)/2,B66
+'x₃,(B66 + 2/B66)/2,B67
+'x₄,(B67 + 2/B67)/2,B68
+'x₅,(B68 + 2/B68)/2,B69
+'x₅² − 2,B69^2 - 2,B70,'exactly how far x₅² is from 2
 
 'Fibonacci numbers,,,'their ratios tend to 𝛗
-'F₁,1,B61
-'F₂,1,B62
-'F₃,B61 + B62,B63
-'F₄,B62 + B63,B64
-'F₅,B63 + B64,B65
-'F₆,B64 + B65,B66
-'F₇,B65 + B66,B67
-'F₈,B66 + B67,B68
-'F₉,B67 + B68,B69
-'F₁₀,B68 + B69,B70
-'F₁₁,B69 + B70,B71
-'F₁₂,B70 + B71,B72
-'F₁₃,B71 + B72,B73
-'F₁₄,B72 + B73,B74
-'F₁₅,B73 + B74,B75
-'F₁₆,B74 + B75,B76
-'F₁₇,B75 + B76,B77
-'F₁₈,B76 + B77,B78
-'F₁₉,B77 + B78,B79
-'F₂₀,B78 + B79,B80
-'F₂₀ / F₁₉,B80/B79,B81,'close to 𝛗 …
-'… less 𝛗,B81 - 𝛗,B82,"'… and the difference, exactly"
+'F₁,1,B73
+'F₂,1,B74
+'F₃,B73 + B74,B75
+'F₄,B74 + B75,B76
+'F₅,B75 + B76,B77
+'F₆,B76 + B77,B78
+'F₇,B77 + B78,B79
+'F₈,B78 + B79,B80
+'F₉,B79 + B80,B81
+'F₁₀,B80 + B81,B82
+'F₁₁,B81 + B82,B83
+'F₁₂,B82 + B83,B84
+'F₁₃,B83 + B84,B85
+'F₁₄,B84 + B85,B86
+'F₁₅,B85 + B86,B87
+'F₁₆,B86 + B87,B88
+'F₁₇,B87 + B88,B89
+'F₁₈,B88 + B89,B90
+'F₁₉,B89 + B90,B91
+'F₂₀,B90 + B91,B92
+'F₂₀ / F₁₉,B92/B91,B93,'close to 𝛗 …
+'… less 𝛗,B93 - 𝛗,B94,"'… and the difference, exactly"
+'Binet's formula for F₂₀,(B26^20 - B27^20)/√5,B95,"'(𝛗²⁰ − 𝛙²⁰)/√5: F₂₀ again, from 𝛗 and 𝛙 alone"
 
 "'Units: a unit changes how a value is shown, not the value"
-'A right angle,pi/2,B85,'shown in degrees
-'A seventh of a half-turn,pi/7,B86,'in degrees: 180/7 exactly
-'Their sum,B85 + B86,B87,'still an angle
-'The same sum,B87,B88,'in radians: a multiple of 𝛑
-'Massachusetts sales tax,0.0625,B89,'shown as a percentage
-'One third,1/3,B90,'as a percentage
-'Not an angle,2,B91,"'in degrees: shown without the unit, and greyed"
+'A right angle,pi/2,B98,'shown in degrees
+'A seventh of a half-turn,pi/7,B99,'in degrees: 180/7 exactly
+'Their sum,B98 + B99,B100,'still an angle
+'The same sum,B100,B101,'in radians: a multiple of 𝛑
+'Massachusetts sales tax,0.0625,B102,'shown as a percentage
+'One third,1/3,B103,'as a percentage
+'Not an angle,2,B104,"'in degrees: shown without the unit, and greyed"

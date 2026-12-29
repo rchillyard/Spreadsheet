@@ -1,39 +1,39 @@
 {
-  "rules" : [
+  "rules": [
     {
-      "range" : "C:C",
-      "format" : {
-        "decimal" : true
+      "range": "C:C",
+      "format": {
+        "decimal": true
       }
     },
     {
-      "range" : "B85:C87",
-      "format" : {
-        "unit" : "°"
+      "range": "B98:C100",
+      "format": {
+        "unit": "°"
       }
     },
     {
-      "range" : "B88:C88",
-      "format" : {
-        "unit" : "rad"
+      "range": "B101:C101",
+      "format": {
+        "unit": "rad"
       }
     },
     {
-      "range" : "B89:C90",
-      "format" : {
-        "unit" : "%"
+      "range": "B102:C103",
+      "format": {
+        "unit": "%"
       }
     },
     {
-      "range" : "B91:C91",
-      "format" : {
-        "unit" : "°"
+      "range": "B104:C104",
+      "format": {
+        "unit": "°"
       }
     }
   ],
-  "widths" : {
-    "C" : 22,
-    "D" : 37,
-    "A" : 27
+  "widths": {
+    "C": 22,
+    "D": 37,
+    "A": 27
   }
 }
