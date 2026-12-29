@@ -63,13 +63,22 @@ object Main:
         resizing.now().foreach(r => preview.set(Some(r.column -> (r.from + e.clientX - r.x).max(characterWidth))))
       },
       headerTag(
-        h1("Number Spreadsheet", span(cls("sheet-name"), child.text <-- sheetName.signal)),
+        h1(
+          "Number Spreadsheet",
+          span(cls("sheet-name"), child.text <-- sheetName.signal),
+          versionField("Spreadsheet", Versions.spreadsheet),
+          versionField("Number", Versions.number)
+        ),
         div(cls("bar"), span(cls("ref"), child.text <-- anchor.signal.map(_.name)), formula),
         formatBar,
         messageLine
       ),
       div(cls("grid-wrap"), grid(formula))
     )
+
+  // A read-only field showing a version, labelled with what it is the version of.
+  private def versionField(what: String, version: String): HtmlElement =
+    label(cls("version"), what, input(readOnly(true), tabIndex(-1), value(version), size(version.length)))
 
   private def formulaInput: Input =
     input(

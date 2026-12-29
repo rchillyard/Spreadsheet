@@ -160,4 +160,22 @@ class SheetSpec extends AnyFlatSpec with Matchers {
     val s = sheet("A1" -> "Sheet1!B1", "B1" -> "A1")
     s.cell(a1).error shouldBe Some("circular reference: A1 → B1 → A1")
   }
+
+  behavior of "ErrorLog"
+
+  it should "log a cell's error once, and again when its formula changes" in {
+    val ref = CellRef("Z99")
+    val e = IllegalArgumentException("bad formula")
+    ErrorLog.report(ref, "1 +", e) shouldBe true
+    ErrorLog.report(ref, "1 +", e) shouldBe false
+    ErrorLog.report(ref, "2 +", e) shouldBe true
+  }
+
+  it should "be told of a cell that can't be parsed, but not of a text cell" in {
+    val s = sheet("Y98" -> "'text", "Y99" -> "1 + * 2")
+    s.cell(CellRef("Y98")).error shouldBe None
+    error(s, "Y99") shouldBe defined
+    ErrorLog.hasLogged(CellRef("Y98"), "'text") shouldBe false
+    ErrorLog.hasLogged(CellRef("Y99"), "1 + * 2") shouldBe true
+  }
 }

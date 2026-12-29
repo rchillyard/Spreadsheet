@@ -14,7 +14,12 @@ other cells, and stay exact through them: with `1/3` in A1, `pi * A1` shows `⅓
 sbt spreadsheetJVM/run
 ```
 
-Then open http://localhost:8080. Set `PORT` to listen somewhere else.
+Then open http://localhost:8080. Set `PORT` to listen somewhere else. The header shows the sheet's name,
+and the versions of Spreadsheet and of Number that the server was built with.
+
+The server logs each cell that can't be parsed or evaluated, as a warning: the cell's name, the exception's
+class and message, and the formula. Every change evaluates the whole sheet again, so each error is logged
+only once, and again only if its formula or its message changes.
 
 The sheet is kept in `sheet.csv` in the repository root. To use another file, name it:
 

@@ -163,10 +163,13 @@ object Sheet:
 
     def evaluate(input: String): Either[String, Eager] = evaluate(None, input)
 
-    private def evaluate(maybeRef: Option[CellRef], input: String): Either[String, Eager] = parser(input) match {
-      case Failure(e) => Left(message(e))
-      case Success(x) => Try(x.materialize).toEither.left.map(e => explain(maybeRef, x.references, e))
-    }
+    // A cell's error is logged (see ErrorLog) with the exception's own message, before it is explained.
+    private def evaluate(maybeRef: Option[CellRef], input: String): Either[String, Eager] =
+      def logged(e: Throwable): Throwable = { maybeRef.foreach(ErrorLog.report(_, input, e)); e }
+      parser(input) match {
+        case Failure(e) => Left(message(logged(e)))
+        case Success(x) => Try(x.materialize).toEither.left.map(e => explain(maybeRef, x.references, logged(e)))
+      }
 
     private def evaluateAs(ref: CellRef, input: String): Either[String, Eager] =
       resolving = ref :: resolving
