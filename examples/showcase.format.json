@@ -29,6 +29,12 @@
       "format" : {
         "unit" : "°"
       }
+    },
+    {
+      "range" : "B109:B111",
+      "format" : {
+        "style" : "fraction"
+      }
     }
   ],
   "widths" : {
