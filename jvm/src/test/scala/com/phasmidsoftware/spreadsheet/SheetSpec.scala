@@ -178,4 +178,12 @@ class SheetSpec extends AnyFlatSpec with Matchers {
     ErrorLog.hasLogged(CellRef("Y98"), "'text") shouldBe false
     ErrorLog.hasLogged(CellRef("Y99"), "1 + * 2") shouldBe true
   }
+
+  it should "be told of the root cause, not of the cells that refer to it" in {
+    val s = sheet("X97" -> "1 + * 3", "X98" -> "X97 + 1", "X99" -> "X98 * 2")
+    error(s, "X99") shouldBe Some("refers to X98, which can't be evaluated")
+    ErrorLog.hasLogged(CellRef("X97"), "1 + * 3") shouldBe true
+    ErrorLog.hasLogged(CellRef("X98"), "X97 + 1") shouldBe false
+    ErrorLog.hasLogged(CellRef("X99"), "X98 * 2") shouldBe false
+  }
 }

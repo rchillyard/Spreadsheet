@@ -163,12 +163,19 @@ object Sheet:
 
     def evaluate(input: String): Either[String, Eager] = evaluate(None, input)
 
-    // A cell's error is logged (see ErrorLog) with the exception's own message, before it is explained.
+    // A cell's error is logged (see ErrorLog) with the exception's own message, if it is a root cause: not if
+    // the cell only refers to a cell that can't be evaluated, which is logged in its place.
     private def evaluate(maybeRef: Option[CellRef], input: String): Either[String, Eager] =
-      def logged(e: Throwable): Throwable = { maybeRef.foreach(ErrorLog.report(_, input, e)); e }
+      def log(e: Throwable): Unit = maybeRef.foreach(ErrorLog.report(_, input, e))
       parser(input) match {
-        case Failure(e) => Left(message(logged(e)))
-        case Success(x) => Try(x.materialize).toEither.left.map(e => explain(maybeRef, x.references, logged(e)))
+        case Failure(e) =>
+          log(e)
+          Left(message(e))
+        case Success(x) => Try(x.materialize).toEither.left.map { e =>
+          val (explanation, isRootCause) = explain(maybeRef, x.references, e)
+          if isRootCause then log(e)
+          explanation
+        }
       }
 
     private def evaluateAs(ref: CellRef, input: String): Either[String, Eager] =
@@ -194,17 +201,20 @@ object Sheet:
     /**
       * Why a formula with these references could not be evaluated: the cell is on a cycle, it refers to a
       * cell that has an error, it refers to another sheet, or whatever Number said.
+      *
+      * @return the explanation, and whether the error starts here: false only if the cell refers to one that
+      *         can't be evaluated.
       */
-    private def explain(maybeRef: Option[CellRef], references: Set[CellReference], e: Throwable): String =
+    private def explain(maybeRef: Option[CellRef], references: Set[CellReference], e: Throwable): (String, Boolean) =
       val local = references.filter(isLocal).flatMap(r => CellRef.parse(r.cell)).toList.sorted
       val (text, failed) = local.filter(ref => results.get(ref).exists(_.isLeft)).partition(ref => inputs.get(ref).exists(Sheet.isText))
       val other = references.filterNot(isLocal).toList.sorted
       maybeRef.flatMap(cycles.get) match {
-        case Some(cycle) => s"circular reference: ${(cycle :+ cycle.head).map(_.name).mkString(" → ")}"
-        case None if failed.nonEmpty => s"refers to ${failed.map(_.name).mkString(", ")}, which can't be evaluated"
-        case None if text.nonEmpty => s"refers to ${text.map(_.name).mkString(", ")}, which ${if text.size == 1 then "holds" else "hold"} text"
-        case None if other.nonEmpty => s"other sheets aren't supported yet: ${other.map(_.render).mkString(", ")}"
-        case None => message(e)
+        case Some(cycle) => s"circular reference: ${(cycle :+ cycle.head).map(_.name).mkString(" → ")}" -> true
+        case None if failed.nonEmpty => s"refers to ${failed.map(_.name).mkString(", ")}, which can't be evaluated" -> false
+        case None if text.nonEmpty => s"refers to ${text.map(_.name).mkString(", ")}, which ${if text.size == 1 then "holds" else "hold"} text" -> true
+        case None if other.nonEmpty => s"other sheets aren't supported yet: ${other.map(_.render).mkString(", ")}" -> true
+        case None => message(e) -> true
       }
 
     private def isLocal(r: CellReference): Boolean = r.sheet.forall(_ == name)
