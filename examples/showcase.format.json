@@ -41,6 +41,12 @@
       "format" : {
         "spill" : "down 6"
       }
+    },
+    {
+      "range" : "B122",
+      "format" : {
+        "spill" : "right 6"
+      }
     }
   ],
   "widths" : {
