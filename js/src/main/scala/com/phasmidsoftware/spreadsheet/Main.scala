@@ -100,6 +100,8 @@ object Main:
     val unit: Signal[DisplayUnit] = cells.signal.combineWith(anchor.signal, current).map { (cs, ref, f) =>
       cs.get(ref.name).flatMap(_.unit).orElse(f.unit).getOrElse(DisplayUnit.Plain)
     }
+    // Why the anchor cell isn't shown in its unit, if it isn't.
+    val unitNote: Signal[Option[String]] = cells.signal.combineWith(anchor.signal).map((cs, ref) => cs.get(ref.name).flatMap(_.note))
     val width: Signal[String] = formatting.signal.combineWith(columns).map { (f, cs) =>
       cs.flatMap(_.headOption).flatMap(f.widthOf).fold("")(_.toString)
     }
@@ -139,7 +141,9 @@ object Main:
       ),
       label(
         "Unit ",
-        title("The unit values are shown in. It changes how they look, not what they are."),
+        // Greyed, but still usable, when the selected cell's value can't be shown in its unit.
+        cls("noted") <-- unitNote.map(_.isDefined),
+        title <-- unitNote.map(_.getOrElse("The unit values are shown in. It changes how they look, not what they are.")),
         select(
           DisplayUnit.values.toSeq.map(u => option(value(u.toString.toLowerCase), unitName(u))),
           value <-- unit.map(_.toString.toLowerCase),
