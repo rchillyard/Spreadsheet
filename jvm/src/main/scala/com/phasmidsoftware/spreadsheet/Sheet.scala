@@ -20,6 +20,9 @@ import scala.util.{Failure, Success, Try}
   * A cell whose input starts with an apostrophe holds text, as in other spreadsheets: `'Total` shows
   * `Total`. It has no value, so a formula that refers to it can't be evaluated.
   *
+  * A cell can hold a sequence, such as `primes` or `convergents(pi)` (see [[Sequences]]): it shows its first
+  * terms. Like text, it has no single value, so a formula that refers to it can't be evaluated.
+  *
   * A formula can name the sheet it is on, as in `Sheet1!A1`, which means the same as `A1`.
   *
   * @param name   the sheet's name, as a formula would write it before "!": a letter or underscore, then
@@ -139,23 +142,30 @@ object Sheet:
     private val results = mutable.Map.empty[CellRef, Either[String, Eager]]
     private val parser = new PlainParser(resolve)
 
-    def cell(ref: CellRef, input: String): CellView = value(ref) match {
-      case _ if Sheet.isText(input) => CellView(ref.name, input, Sheet.text(input), None)
-      case Right(v) =>
-        val shown = Display.shown(v, formatting.formatOf(ref), formatting.widthOf(ref.column))
-        CellView(ref.name, input, shown.text, None, shown.note, Some(shown.unit))
-      case Left(e) => CellView(ref.name, input, "", Some(e))
-    }
+    def cell(ref: CellRef, input: String): CellView =
+      val format = formatting.formatOf(ref)
+      val width = formatting.widthOf(ref.column)
+      if Sheet.isText(input) then CellView(ref.name, input, Sheet.text(input), None)
+      else Sequences.parse(input) match {
+        case Some(sequence) => CellView(ref.name, input, Sequences.summary(sequence, format, width), None, sequence = true)
+        case None => value(ref) match {
+          case Right(v) =>
+            val shown = Display.shown(v, format, width)
+            CellView(ref.name, input, shown.text, None, shown.note, Some(shown.unit))
+          case Left(e) => CellView(ref.name, input, "", Some(e))
+        }
+      }
 
     /**
-      * The value of the cell `ref`: 0 if it is empty, its formula evaluated, or none if it holds text.
+      * The value of the cell `ref`: 0 if it is empty, its formula evaluated, or none if it holds text or a
+      * sequence.
       */
     def value(ref: CellRef): Either[String, Eager] =
       results.get(ref) match {
         case Some(result) => result
         case None =>
           val result = inputs.get(ref).fold(Right(WholeNumber(0))) { input =>
-            if Sheet.isText(input) then Left(s"${ref.name} holds text") else evaluateAs(ref, input)
+            holding(input).fold(evaluateAs(ref, input))(what => Left(s"${ref.name} holds $what"))
           }
           results.put(ref, result)
           result
@@ -207,16 +217,31 @@ object Sheet:
       */
     private def explain(maybeRef: Option[CellRef], references: Set[CellReference], e: Throwable): (String, Boolean) =
       val local = references.filter(isLocal).flatMap(r => CellRef.parse(r.cell)).toList.sorted
-      val (text, failed) = local.filter(ref => results.get(ref).exists(_.isLeft)).partition(ref => inputs.get(ref).exists(Sheet.isText))
+      val (held, failed) = local.filter(ref => results.get(ref).exists(_.isLeft)).partition(ref => inputs.get(ref).flatMap(holding).isDefined)
       val other = references.filterNot(isLocal).toList.sorted
       maybeRef.flatMap(cycles.get) match {
         case Some(cycle) => s"circular reference: ${(cycle :+ cycle.head).map(_.name).mkString(" → ")}" -> true
         case None if failed.nonEmpty => s"refers to ${failed.map(_.name).mkString(", ")}, which can't be evaluated" -> false
-        case None if text.nonEmpty => s"refers to ${text.map(_.name).mkString(", ")}, which ${if text.size == 1 then "holds" else "hold"} text" -> true
+        case None if held.nonEmpty => s"refers to ${held.map(_.name).mkString(", ")}, which ${holds(held)}" -> true
         case None if other.nonEmpty => s"other sheets aren't supported yet: ${other.map(_.render).mkString(", ")}" -> true
         case None => message(e) -> true
       }
 
     private def isLocal(r: CellReference): Boolean = r.sheet.forall(_ == name)
+
+    // What a cell holds instead of a value, if it holds text or a sequence: "text" or "a sequence".
+    private def holding(input: String): Option[String] =
+      if Sheet.isText(input) then Some("text")
+      else Sequences.parse(input).map(_ => "a sequence")
+
+    // What the cells `refs` hold instead of values, as the end of "refers to A1, B1, which …".
+    private def holds(refs: List[CellRef]): String =
+      val what = refs.flatMap(ref => inputs.get(ref).flatMap(holding)).distinct
+      (refs.size, what) match {
+        case (1, List(w)) => s"holds $w"
+        case (_, List("text")) => "hold text"
+        case (_, List(_)) => "hold sequences"
+        case _ => "hold text or sequences"
+      }
 
     private def message(e: Throwable): String = Option(e.getMessage).getOrElse(e.toString)

@@ -281,6 +281,7 @@ object Main:
       cls("in-range") <-- selection.signal.map(_.contains(ref)),
       cls("error") <-- view.map(_.exists(_.error.isDefined)),
       cls("text") <-- view.map(_.exists(_.input.startsWith("'"))),
+      cls("sequence") <-- view.map(_.exists(_.sequence)),
       cls("noted") <-- view.map(_.exists(_.note.isDefined)),
       cls("fixed") <-- formatting.signal.map(_.widthOf(ref.column).isDefined),
       styleAttr <-- widthStyle(ref.column),

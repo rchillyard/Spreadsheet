@@ -25,8 +25,10 @@ object Api:
     * @param unit    the unit the value is shown in, if it has a value: the one its format sets, or, if that
     *                sets none, the value's own (radians for an angle, none for a number). The browser can't
     *                tell an angle from a number, so the format bar shows this.
+    * @param sequence whether the cell holds a sequence, such as the primes, so that `display` is a summary of its
+    *                 first terms (`2, 3, 5, 7, …`) rather than one value.
     */
-  final case class CellView(ref: String, input: String, display: String, error: Option[String], note: Option[String] = None, unit: Option[DisplayUnit] = None)
+  final case class CellView(ref: String, input: String, display: String, error: Option[String], note: Option[String] = None, unit: Option[DisplayUnit] = None, sequence: Boolean = false)
 
   object CellView:
     given JsonCodec[CellView] = DeriveJsonCodec.gen

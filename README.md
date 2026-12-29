@@ -110,6 +110,26 @@ A formula can refer to other cells by name, as in `A1 * 3` or `sqrt(A2 * 2)`.
 - A reference can name its own sheet, as in `budget!A1`, which means the same as `A1`. References to
   other sheets, such as `Sheet2!A1`, are read but not supported yet.
 
+### Sequences
+
+A cell can hold a whole sequence (#2). It shows the first terms, as many as fit in its column, and
+computes no more than it shows:
+
+| Input | Shows |
+|-------|-------|
+| `primes` | 2, 3, 5, 7, 11, 13, 17, 19, … |
+| `fibonacci` | 0, 1, 1, 2, 3, 5, 8, 13, 21, … |
+| `convergents(pi)` | 3, 22/7, 333/106, 355/113, … |
+
+`convergents` takes the continued fractions Number knows: `pi`, `e`, `phi`, `sqrt(2)`, `sqrt(3)` and
+`sqrt(19)`. Each term is shown in the cell's format, so in a decimal column the convergents show their
+digits settling. A sequence has no single value, so, as with text, a formula that refers to it can't be
+evaluated.
+
+These names are a first step: Number's formula grammar doesn't read sequences yet (Number#1101), so the
+server recognises them itself. Showing a sequence's terms down a column, and functions that take terms
+from one, are still to come.
+
 ## Files
 
 A sheet is saved as CSV ([RFC 4180](https://www.rfc-editor.org/rfc/rfc4180)): row 1 is the first line,
@@ -133,13 +153,14 @@ The build is an sbt cross-project, because Number runs only on the JVM:
 | Module | Platform | Contents |
 |--------|----------|----------|
 | `shared` | JVM and Scala.js | `Column`, `CellRef` and `CellRange` (`AB12`, `A1:C5`, `B:D`, `3:5`), `Format` and `Formatting`, `Csv`, and the JSON messages in `Api` |
-| `jvm` | JVM | `SpreadsheetServer` (ZIO HTTP), `Sheet` (cells and their values), `Display` (a value in its format and width), `SheetFile` (CSV and format files), `Elements`, `Spreadsheet` (text rendering) |
+| `jvm` | JVM | `SpreadsheetServer` (ZIO HTTP), `Sheet` (cells and their values), `Display` (a value in its format and width), `Sequences` (cells that hold sequences), `ErrorLog`, `SheetFile` (CSV and format files), `Elements`, `Spreadsheet` (text rendering) |
 | `js` | Scala.js | the browser UI, written with Laminar |
 
 The server holds one spreadsheet:
 
 - `GET /api/sheet` returns the sheet's name, every non-empty cell (shown in its format, with the unit
-  it is shown in, and a `note` if it can't be shown in its format's unit), and the formats and column
+  it is shown in, a `note` if it can't be shown in its format's unit, and `sequence` if it holds a
+  sequence), and the formats and column
   widths. Every response tells the browser not to keep it, so a rebuilt UI is seen on the next reload.
 - `PUT /api/cells/A1` with `{"input": "1/3"}` sets cell A1 (an empty input clears it).
 - `POST /api/formats` with `{"range": "B:B", "format": {"decimal": true}}` applies a format to a range;
