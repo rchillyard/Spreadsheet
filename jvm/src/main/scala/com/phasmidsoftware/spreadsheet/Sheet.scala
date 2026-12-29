@@ -147,7 +147,9 @@ object Sheet:
       val width = formatting.widthOf(ref.column)
       if Sheet.isText(input) then CellView(ref.name, input, Sheet.text(input), None)
       else Sequences.parse(input) match {
-        case Some(sequence) => CellView(ref.name, input, Sequences.summary(sequence, format, width), None, sequence = true)
+        case Some(sequence) =>
+          val terms = Sequences.terms(sequence, format)
+          CellView(ref.name, input, Sequences.summary(terms, width), None, terms = Some(terms))
         case None => value(ref) match {
           case Right(v) =>
             val shown = Display.shown(v, format, width)

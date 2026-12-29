@@ -159,8 +159,8 @@ The build is an sbt cross-project, because Number runs only on the JVM:
 The server holds one spreadsheet:
 
 - `GET /api/sheet` returns the sheet's name, every non-empty cell (shown in its format, with the unit
-  it is shown in, a `note` if it can't be shown in its format's unit, and `sequence` if it holds a
-  sequence), and the formats and column
+  it is shown in, a `note` if it can't be shown in its format's unit, and, if it holds a sequence,
+  its first `terms`, for the browser to fit to the cell), and the formats and column
   widths. Every response tells the browser not to keep it, so a rebuilt UI is seen on the next reload.
 - `PUT /api/cells/A1` with `{"input": "1/3"}` sets cell A1 (an empty input clears it).
 - `POST /api/formats` with `{"range": "B:B", "format": {"decimal": true}}` applies a format to a range;

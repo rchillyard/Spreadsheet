@@ -55,9 +55,18 @@ class SequencesSpec extends AnyFlatSpec with Matchers {
 
   it should "show the summary, with no error" in {
     val view = Sheet.empty.updated(CellRef("A1"), "primes").cell(CellRef("A1"))
-    view.sequence shouldBe true
+    view.terms.map(_.shown.take(4)) shouldBe Some(List("2", "3", "5", "7"))
     view.error shouldBe None
     view.display should startWith("2, 3, 5")
+  }
+
+  behavior of "Sequences.terms"
+
+  it should "give the browser enough terms to fill a wide column, and say there are more" in {
+    val terms = Sequences.terms(Sequences.parse("primes").get, Format.default)
+    terms.more shouldBe true
+    terms.summary(terms.shown.size).length should be > Sequences.termsWidth
+    terms.summary(terms.shown.size - 1).length should be <= Sequences.termsWidth + 3
   }
 
   it should "refuse arithmetic on a sequence, as on text" in {

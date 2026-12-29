@@ -25,13 +25,29 @@ object Api:
     * @param unit    the unit the value is shown in, if it has a value: the one its format sets, or, if that
     *                sets none, the value's own (radians for an angle, none for a number). The browser can't
     *                tell an angle from a number, so the format bar shows this.
-    * @param sequence whether the cell holds a sequence, such as the primes, so that `display` is a summary of its
-    *                 first terms (`2, 3, 5, 7, …`) rather than one value.
+    * @param terms   if the cell holds a sequence, such as the primes, its first terms, each shown in the cell's
+    *                format. Then `display` is a summary of them (`2, 3, 5, 7, …`) that fits the column's width,
+    *                or a modest width if the column has none; the browser shows as many as fit the cell.
     */
-  final case class CellView(ref: String, input: String, display: String, error: Option[String], note: Option[String] = None, unit: Option[DisplayUnit] = None, sequence: Boolean = false)
+  final case class CellView(ref: String, input: String, display: String, error: Option[String], note: Option[String] = None, unit: Option[DisplayUnit] = None, terms: Option[Terms] = None)
 
   object CellView:
     given JsonCodec[CellView] = DeriveJsonCodec.gen
+
+  /**
+    * The first terms of a sequence, enough to fill the widest column.
+    *
+    * @param shown the terms, each as the cell's format shows a number.
+    * @param more  whether the sequence has more terms than these.
+    */
+  final case class Terms(shown: List[String], more: Boolean):
+    /**
+      * The first `n` terms, separated by commas, ending with "…" if there are more.
+      */
+    def summary(n: Int): String = shown.take(n).mkString(", ") + (if more || n < shown.size then ", …" else "")
+
+  object Terms:
+    given JsonCodec[Terms] = DeriveJsonCodec.gen
 
   /**
     * The whole spreadsheet: its name, its non-empty cells in row then column order, and its formats

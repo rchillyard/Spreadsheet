@@ -1,6 +1,6 @@
 package com.phasmidsoftware.spreadsheet
 
-import com.phasmidsoftware.spreadsheet.Api.{CellUpdate, CellView, FormatUpdate, SheetView, WidthUpdate}
+import com.phasmidsoftware.spreadsheet.Api.{CellUpdate, CellView, FormatUpdate, SheetView, Terms, WidthUpdate}
 import com.raquo.airstream.web.FetchOptions
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
@@ -276,17 +276,32 @@ object Main:
 
   private def cell(ref: CellRef, formula: Input): HtmlElement =
     val view = cells.signal.map(_.get(ref.name))
+    // The width of the cell's contents, in pixels, kept up to date while it is shown: a sequence fits its terms to it.
+    val contentWidth: Var[Double] = Var(0)
+    var element: Option[dom.html.Element] = None
+    val observer = new dom.ResizeObserver((entries, _) => entries.headOption.foreach(e => contentWidth.set(e.contentRect.width)))
     td(
       cls("selected") <-- anchor.signal.map(_ == ref),
       cls("in-range") <-- selection.signal.map(_.contains(ref)),
       cls("error") <-- view.map(_.exists(_.error.isDefined)),
       cls("text") <-- view.map(_.exists(_.input.startsWith("'"))),
-      cls("sequence") <-- view.map(_.exists(_.sequence)),
+      cls("sequence") <-- view.map(_.exists(_.terms.isDefined)),
       cls("noted") <-- view.map(_.exists(_.note.isDefined)),
       cls("fixed") <-- formatting.signal.map(_.widthOf(ref.column).isDefined),
       styleAttr <-- widthStyle(ref.column),
       title <-- view.map(_.flatMap(v => v.error.orElse(v.note)).getOrElse("")),
-      child.text <-- view.map(_.fold("")(v => if v.error.isDefined then "#ERR" else v.display)),
+      onMountUnmountCallback(
+        c => { element = Some(c.thisNode.ref); observer.observe(c.thisNode.ref) },
+        _ => { element = None; observer.disconnect() }
+      ),
+      // A sequence's summary, as the server fits it, holds the cell open, unseen; over it, as many terms as fit.
+      children <-- view.combineWith(contentWidth.signal).map {
+        case (Some(v), _) if v.error.isDefined => List(span("#ERR"))
+        case (Some(v), w) if v.terms.isDefined =>
+          val shown = (for terms <- v.terms; e <- element if w > 0 yield fit(terms, w, e)).getOrElse(v.display)
+          List(span(cls("held"), v.display), div(cls("fitted"), shown))
+        case (v, _) => List(span(v.fold("")(_.display)))
+      },
       onMouseDown --> { e =>
         e.preventDefault()
         if e.shiftKey then selection.set(CellRange.block(anchor.now(), ref))
@@ -308,6 +323,25 @@ object Main:
 
   // A cell's padding, left and right, in pixels (see index.html).
   private val cellPadding = 16
+
+  /**
+    * As many of a sequence's terms as fit in `width` pixels of `cell`, in its font: whole terms, with "…" after
+    * them if there are more. At least the first term, which the cell clips if it is too wide.
+    */
+  private def fit(terms: Terms, width: Double, cell: dom.html.Element): String =
+    // NOTE measured in the cell itself, by an unseen probe, so that its font and its tabular digits apply: a
+    // canvas measures without the digits, which are wider, and so fits a term too many.
+    val probe = dom.document.createElement("span").asInstanceOf[dom.html.Span]
+    probe.className = "probe"
+    cell.appendChild(probe)
+    def fits(n: Int): Boolean = { probe.textContent = terms.summary(n); probe.getBoundingClientRect().width <= width }
+    // The summary widens with every term, so search for the last that fits.
+    @scala.annotation.tailrec
+    def search(lo: Int, hi: Int): Int = if lo >= hi then lo else
+      val mid = (lo + hi + 1) / 2
+      if fits(mid) then search(mid, hi) else search(lo, mid - 1)
+    try terms.summary(search(1, terms.shown.size))
+    finally cell.removeChild(probe)
 
   // The width of a character in the monospaced font numbers are shown in, in pixels.
   private lazy val characterWidth: Double =

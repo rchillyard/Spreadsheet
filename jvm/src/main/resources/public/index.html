@@ -62,6 +62,12 @@
     th .resize:hover { background: var(--accent); opacity: 0.4; }
     td.error { color: var(--error); text-align: left; }
     td.text, td.sequence { text-align: left; }
+    /* A sequence: its summary holds the cell open, unseen, and its terms are fitted over the whole width. */
+    td.sequence { position: relative; }
+    td.sequence .held { visibility: hidden; }
+    td.sequence .fitted { position: absolute; inset: 0 8px; display: flex; align-items: center;
+      white-space: nowrap; overflow: hidden; }
+    td.sequence .probe { position: absolute; visibility: hidden; white-space: nowrap; }
     /* A value that can't be shown in its unit is shown without it: grey, with the reason as its tip. */
     td.noted { color: var(--muted); font-style: italic; }
   </style>

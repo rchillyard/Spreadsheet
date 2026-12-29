@@ -2,6 +2,7 @@ package com.phasmidsoftware.spreadsheet
 
 import com.phasmidsoftware.number.algebra.eager.{Eager, RationalNumber, WholeNumber}
 import com.phasmidsoftware.number.core.inner.{ContinuedFraction, Primes}
+import com.phasmidsoftware.spreadsheet.Api.Terms
 
 /**
   * A sequence that a cell can hold: lazy, and possibly infinite. Only the terms that are shown are computed.
@@ -44,23 +45,36 @@ object Sequences:
     *
     * The first term is always shown, unless it alone doesn't fit: then the summary is all #, as a number is.
     */
-  def summary(sequence: NamedSequence, format: Format, width: Option[Int]): String =
+  def summary(sequence: NamedSequence, format: Format, width: Option[Int]): String = summary(terms(sequence, format), width)
+
+  /**
+    * The first terms of `terms`, as [[summary]] shows them in `width` characters, or in [[defaultWidth]].
+    */
+  def summary(terms: Terms, width: Option[Int]): String =
     val w = width.getOrElse(defaultWidth)
+    val n = (1 to terms.shown.size).takeWhile(n => length(terms.summary(n)) <= w).lastOption.getOrElse(0)
+    if n > 0 then terms.summary(n) else if terms.shown.isEmpty then "" else "#" * w
+
+  /**
+    * The first terms of `sequence`, each shown as `format` shows a number: enough to fill [[termsWidth]]
+    * characters, the widest a browser is likely to show, and no more than [[maxTerms]].
+    */
+  def terms(sequence: NamedSequence, format: Format): Terms =
     val shown = sequence.terms.take(maxTerms).map(Display.plain(_, format, None))
-    val more = ", …"
-    // The longest prefix of the terms that fits in w, with room for ", …" unless it is all of them.
-    def fits(n: Int): Boolean =
-      val text = shown.take(n).mkString(", ")
-      val all = shown.lengthCompare(n) <= 0
-      length(text) + (if all then 0 else length(more)) <= w
-    val n = LazyList.from(1).takeWhile(n => shown.lengthCompare(n - 1) > 0 && fits(n)).lastOption.getOrElse(0)
-    if n == 0 then if shown.isEmpty then "" else "#" * w
-    else shown.take(n).mkString(", ") + (if shown.lengthCompare(n) > 0 then more else "")
+    // The number of terms whose summary, with each one before it, is no wider than termsWidth; and one more.
+    val widths = shown.map(length(_) + 2).scanLeft(0)(_ + _).tail
+    val n = widths.takeWhile(_ <= termsWidth).size + 1
+    Terms(shown.take(n).toList, shown.lengthCompare(n) > 0)
 
   /**
     * How many characters a summary takes in a column that fits its contents.
     */
   val defaultWidth: Int = 30
+
+  /**
+    * How many characters of terms the browser is given to fit to a cell.
+    */
+  val termsWidth: Int = 200
 
   // The most terms a summary will compute, however wide its column: a guard against slow terms.
   private val maxTerms = 100
