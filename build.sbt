@@ -17,7 +17,7 @@ ThisBuild / scalaVersion := "3.9.0" // the current LTS
 ThisBuild / scalacOptions ++= Seq("-encoding", "UTF-8", "-unchecked", "-deprecation")
 
 // Cell references need Number 1.15.3 or later (#1037); 1.15.4 keeps (1 + x) * (x - 1) exact for x = √3 (#1047).
-val numberVersion = "1.15.6-SNAPSHOT"
+val numberVersion = "1.15.6"
 val zioHttpVersion = "3.12.1"
 val zioJsonVersion = "1.1.3"
 val laminarVersion = "17.2.1"
