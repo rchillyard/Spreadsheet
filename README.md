@@ -64,6 +64,7 @@ selection:
 | Fractions | **Auto** (`1.5`, `22/7`), **Fraction** (`3/2`) or **Decimal** (`3.<142857>`) |
 | ⅓ glyphs | whether a fraction with a glyph of its own is written with it: `⅓` or `1/3`. Number uses the glyph in every style, so turn this off to see `1/3` as `0.<3>` |
 | Unit | the unit values are shown in: **none**, **percent**, **radians** or **degrees**. See below |
+| Spill | how a cell that holds a sequence shows it: **none**, its first terms in the cell, or one term to a cell, **down** or **right**, for as many terms as the count beside it. See [Sequences](#sequences) |
 | Width | for whole columns only: the column's width in characters. Values are fitted to it, and `######` shows that one doesn't fit, as in other spreadsheets. Leave it empty to let the column fit its contents |
 
 **Clear formats** puts the selection back to the defaults.
@@ -126,9 +127,15 @@ computes no more than it shows:
 digits settling. A sequence has no single value, so, as with text, a formula that refers to it can't be
 evaluated.
 
+To give each term a cell of its own, set the cell's **Spill** to **down** or **right**, with a count:
+the cell shows the first term, and the terms after it fall in the cells below it, or to its right.
+Those cells show the terms in their own formats, and formulas can refer to them as to any other cell,
+but nothing is typed or saved in them: the spill is a format of the cell that holds the sequence. A
+spill stops short of a cell that isn't empty, and the cell that holds the sequence says so; typing into
+a spilled cell stops the spill there.
+
 These names are a first step: Number's formula grammar doesn't read sequences yet (Number#1101), so the
-server recognises them itself. Showing a sequence's terms down a column, and functions that take terms
-from one, are still to come.
+server recognises them itself. Functions that take terms from a sequence are still to come.
 
 ## Files
 
@@ -160,13 +167,14 @@ The server holds one spreadsheet:
 
 - `GET /api/sheet` returns the sheet's name, every non-empty cell (shown in its format, with the unit
   it is shown in, a `note` if it can't be shown in its format's unit, and, if it holds a sequence,
-  its first `terms`, for the browser to fit to the cell), and the formats and column
+  its first `terms`, for the browser to fit to the cell), the cells sequences spill into (each with
+  `spilledFrom`, the cell that holds the sequence), and the formats and column
   widths. Every response tells the browser not to keep it, so a rebuilt UI is seen on the next reload.
 - `PUT /api/cells/A1` with `{"input": "1/3"}` sets cell A1 (an empty input clears it).
 - `POST /api/formats` with `{"range": "B:B", "format": {"decimal": true}}` applies a format to a range;
   the settings it leaves out are not changed. `format` may have `decimal` (true or false), `style`
-  (`auto`, `fraction` or `decimal`), `vulgar` (true or false) and `unit` (`"none"`, `"%"`, `"rad"` or
-  `"°"`).
+  (`auto`, `fraction` or `decimal`), `vulgar` (true or false), `unit` (`"none"`, `"%"`, `"rad"` or
+  `"°"`) and `spill` (`"none"`, or a direction and a count: `"down 10"`, `"right 5"`).
 - `DELETE /api/formats/A1:C5` clears the formats of a range.
 - `PUT /api/columns/B/width` (or `/api/columns/B:D/width`) with `{"width": 12}` sets the width of
   columns; `{}` lets them fit their contents again.

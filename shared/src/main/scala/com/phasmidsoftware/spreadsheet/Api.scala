@@ -27,9 +27,12 @@ object Api:
     *                tell an angle from a number, so the format bar shows this.
     * @param terms   if the cell holds a sequence, such as the primes, its first terms, each shown in the cell's
     *                format. Then `display` is a summary of them (`2, 3, 5, 7, …`) that fits the column's width,
-    *                or a modest width if the column has none; the browser shows as many as fit the cell.
+    *                or a modest width if the column has none; the browser shows as many as fit the cell. A
+    *                sequence that spills (see [[Spill]]) has none: its cell shows its first term.
+    * @param spilledFrom if a sequence spills into this cell, which is otherwise empty, the cell that holds the
+    *                    sequence. Then `display` is the term that falls here, and `input` is empty.
     */
-  final case class CellView(ref: String, input: String, display: String, error: Option[String], note: Option[String] = None, unit: Option[DisplayUnit] = None, terms: Option[Terms] = None)
+  final case class CellView(ref: String, input: String, display: String, error: Option[String], note: Option[String] = None, unit: Option[DisplayUnit] = None, terms: Option[Terms] = None, spilledFrom: Option[String] = None)
 
   object CellView:
     given JsonCodec[CellView] = DeriveJsonCodec.gen
@@ -50,7 +53,7 @@ object Api:
     given JsonCodec[Terms] = DeriveJsonCodec.gen
 
   /**
-    * The whole spreadsheet: its name, its non-empty cells in row then column order, and its formats
+    * The whole spreadsheet: its name, its non-empty cells (and the cells sequences spill into) in row then column order, and its formats
     * and column widths.
     *
     * Each cell's `display` already has its format and its column's width applied.

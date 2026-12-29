@@ -66,7 +66,8 @@ final case class Sheet private (name: String, inputs: Map[CellRef, String], form
     */
   def view: SheetView =
     val calculation = Sheet.Calculation(name, inputs, formatting)
-    SheetView(name, inputs.keys.toList.sorted.map(ref => calculation.cell(ref, inputs(ref))), formatting)
+    val refs = (inputs.keySet ++ calculation.spilledCells).toList.sorted
+    SheetView(name, refs.map(ref => calculation.cell(ref, inputs.getOrElse(ref, ""))), formatting)
 
   /**
     * One cell as the browser shows it.
@@ -78,7 +79,8 @@ final case class Sheet private (name: String, inputs: Map[CellRef, String], form
     */
   def spreadsheet: Spreadsheet =
     val calculation = Sheet.Calculation(name, inputs, formatting)
-    Spreadsheet(Elements(inputs.keys.toSeq.flatMap(ref => calculation.value(ref).toOption.map((ref.row, ref.column) -> _)) *))
+    val refs = (inputs.keySet ++ calculation.spilledCells).toSeq
+    Spreadsheet(Elements(refs.flatMap(ref => calculation.value(ref).toOption.map((ref.row, ref.column) -> _)) *))
 
 object Sheet:
   /**
@@ -142,11 +144,43 @@ object Sheet:
     private val results = mutable.Map.empty[CellRef, Either[String, Eager]]
     private val parser = new PlainParser(resolve)
 
+    // The sequences that spill, by the cell that holds each one.
+    private val spilling: Map[CellRef, NamedSequence] = inputs.toList.flatMap { (ref, input) =>
+      if Sheet.isText(input) || formatting.formatOf(ref).spill.flatMap(_.count).isEmpty then None
+      else Sequences.parse(input).map(ref -> _)
+    }.toMap
+
+    // For each cell that a sequence spills into, the cell holding the sequence and the index of the term (from 0;
+    // the cell holding it has term 0). And, for each spill that stops short, the cell it stops at.
+    //
+    // A spill stops short of a cell that isn't empty, or that an earlier spill (in row then column order) has
+    // taken, rather than covering it; and at the edge of the sheet, and the end of a finite sequence.
+    private val (spilled, blocked): (Map[CellRef, (CellRef, Int)], Map[CellRef, CellRef]) =
+      spilling.keys.toList.sorted.foldLeft((Map.empty[CellRef, (CellRef, Int)], Map.empty[CellRef, CellRef])) {
+        case ((taken, stopped), anchor) =>
+          val spill = formatting.formatOf(anchor).spill.getOrElse(Spill.Summary)
+          val n = spill.count.getOrElse(1).min(spilling(anchor).terms.take(spill.count.getOrElse(1)).size)
+          val cells = (1 until n).toList.map(i => (spill.offset(i), i)).collect {
+            case ((dr, dc), i) if anchor.column.index + dc <= Column.size => CellRef(anchor.row + dr, Column(anchor.column.index + dc)) -> i
+          }
+          val free = cells.takeWhile((ref, _) => !inputs.contains(ref) && !taken.contains(ref))
+          val stop = cells.drop(free.size).headOption.map(_._1)
+          (taken ++ free.map((ref, i) => ref -> (anchor, i)), stopped ++ stop.map(anchor -> _))
+      }
+
     def cell(ref: CellRef, input: String): CellView =
       val format = formatting.formatOf(ref)
       val width = formatting.widthOf(ref.column)
       if Sheet.isText(input) then CellView(ref.name, input, Sheet.text(input), None)
+      else if input.isEmpty && spilled.contains(ref) then
+        val (anchor, i) = spilled(ref)
+        val shown = Display.shown(term(anchor, i), format, width)
+        CellView(ref.name, "", shown.text, None, shown.note, Some(shown.unit), spilledFrom = Some(anchor.name))
       else Sequences.parse(input) match {
+        case Some(_) if spilling.contains(ref) =>
+          val shown = Display.shown(term(ref, 0), format, width)
+          val stop = blocked.get(ref).map(r => s"the sequence stops short of ${r.name}, which isn't empty")
+          CellView(ref.name, input, shown.text, None, stop.orElse(shown.note), Some(shown.unit))
         case Some(sequence) =>
           val terms = Sequences.terms(sequence, format)
           CellView(ref.name, input, Sequences.summary(terms, width), None, terms = Some(terms))
@@ -159,19 +193,30 @@ object Sheet:
       }
 
     /**
+      * The cells that sequences spill into, other than the cells that hold them.
+      */
+    def spilledCells: Iterable[CellRef] = spilled.keys
+
+    /**
       * The value of the cell `ref`: 0 if it is empty, its formula evaluated, or none if it holds text or a
-      * sequence.
+      * sequence. A sequence that spills is one term to a cell: the cell that holds it has the first, and each
+      * cell it spills into has its own.
       */
     def value(ref: CellRef): Either[String, Eager] =
       results.get(ref) match {
         case Some(result) => result
         case None =>
-          val result = inputs.get(ref).fold(Right(WholeNumber(0))) { input =>
-            holding(input).fold(evaluateAs(ref, input))(what => Left(s"${ref.name} holds $what"))
+          val result = inputs.get(ref) match {
+            case None => Right(spilled.get(ref).fold[Eager](WholeNumber(0))((anchor, i) => term(anchor, i)))
+            case Some(_) if spilling.contains(ref) => Right(term(ref, 0))
+            case Some(input) => holding(input).fold(evaluateAs(ref, input))(what => Left(s"${ref.name} holds $what"))
           }
           results.put(ref, result)
           result
       }
+
+    // Term i (from 0) of the sequence that spills from `anchor`.
+    private def term(anchor: CellRef, i: Int): Eager = spilling(anchor).terms(i)
 
     def evaluate(input: String): Either[String, Eager] = evaluate(None, input)
 

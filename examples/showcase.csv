@@ -109,3 +109,11 @@
 'Convergents of 𝛑,convergents(pi),convergents(pi),"'3, 22/7, 333/106, 355/113: the best fractions for 𝛑"
 'Convergents of 𝛗,convergents(phi),convergents(phi),'ratios of consecutive Fibonacci numbers
 'Convergents of √2,convergents(sqrt(2)),convergents(sqrt(2)),'closing in on √2 from either side
+
+"'Spilled: one term to a cell, down the column"
+"'Convergents of 𝛑, spilled",convergents(pi),B114,"'the cells below B114 hold its terms, not inputs"
+,,B115,'and formulas can refer to them: C refers to B
+,,B116
+,,B117
+,,B118
+,,B119

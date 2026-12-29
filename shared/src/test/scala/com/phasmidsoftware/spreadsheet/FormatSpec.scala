@@ -44,6 +44,31 @@ class FormatSpec extends AnyFlatSpec with Matchers {
     decimal.hides(Format(unit = Some(DisplayUnit.Percent))) shouldBe false
   }
 
+  it should "write its spill in JSON as none, or as a direction and a count" in {
+    Format(spill = Some(Spill.Down(10))).toJson shouldBe """{"spill":"down 10"}"""
+    Format(spill = Some(Spill.Right(5))).toJson shouldBe """{"spill":"right 5"}"""
+    Format(spill = Some(Spill.Summary)).toJson shouldBe """{"spill":"none"}"""
+    List(Spill.Summary, Spill.Down(1), Spill.Right(100)).foreach(s => Format(spill = Some(s)).toJson.fromJson[Format] shouldBe Right(Format(spill = Some(s))))
+    """{"spill":"down 0"}""".fromJson[Format].isLeft shouldBe true
+    """{"spill":"down 101"}""".fromJson[Format].isLeft shouldBe true
+    """{"spill":"up 3"}""".fromJson[Format].isLeft shouldBe true
+  }
+
+  it should "take its spill from the format under it, if it sets none" in {
+    Format(decimal = Some(true)).over(Format(spill = Some(Spill.Down(3)))) shouldBe Format(decimal = Some(true), spill = Some(Spill.Down(3)))
+    Format(spill = Some(Spill.Summary)).hides(Format(spill = Some(Spill.Down(3)))) shouldBe true
+    decimal.hides(Format(spill = Some(Spill.Down(3)))) shouldBe false
+  }
+
+  behavior of "Spill"
+
+  it should "place its terms down or to the right" in {
+    Spill.Down(5).offset(3) shouldBe (3, 0)
+    Spill.Right(5).offset(3) shouldBe (0, 3)
+    Spill.Down(5).count shouldBe Some(5)
+    Spill.Summary.count shouldBe None
+  }
+
   behavior of "Formatting"
 
   private val b3 = CellRef("B3")

@@ -37,7 +37,7 @@
     .bar.format label { display: flex; align-items: center; gap: 4px; }
     .bar.format select, .bar.format button { font: inherit; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); }
     .bar.format input[type=checkbox] { flex: none; }
-    .bar.format input.width { flex: none; width: 5em; padding: 2px 6px; }
+    .bar.format input.width, .bar.format input.count { flex: none; width: 5em; padding: 2px 6px; }
     .bar.format input:disabled, .bar.format select:disabled { background: var(--header); }
     .bar.format label.disabled { opacity: 0.5; }
     .bar.format label.noted, .bar.format label.noted select { color: var(--muted); font-style: italic; }
@@ -67,6 +67,8 @@
     td.sequence .held { visibility: hidden; }
     td.sequence .fitted { position: absolute; inset: 0 8px; display: flex; align-items: center;
       white-space: nowrap; overflow: hidden; }
+    /* A cell a sequence spills into: its term is the sequence's, not typed here. */
+    td.spilled { color: var(--accent); }
     td.sequence .probe { position: absolute; visibility: hidden; white-space: nowrap; }
     /* A value that can't be shown in its unit is shown without it: grey, with the reason as its tip. */
     td.noted { color: var(--muted); font-style: italic; }

@@ -111,6 +111,9 @@ object Main:
     }
     // Why the anchor cell isn't shown in its unit, if it isn't.
     val unitNote: Signal[Option[String]] = cells.signal.combineWith(anchor.signal).map((cs, ref) => cs.get(ref.name).flatMap(_.note))
+    // How the anchor cell spills a sequence, and that now, for the spill controls' handlers.
+    val spill: Signal[Spill] = current.map(_.spill.getOrElse(Spill.Summary))
+    def currentSpill(): Spill = formatting.now().formatOf(anchor.now()).spill.getOrElse(Spill.Summary)
     val width: Signal[String] = formatting.signal.combineWith(columns).map { (f, cs) =>
       cs.flatMap(_.headOption).flatMap(f.widthOf).fold("")(_.toString)
     }
@@ -160,6 +163,39 @@ object Main:
         )
       ),
       label(
+        "Spill ",
+        title("How a sequence, such as primes, is shown: its first terms in its cell, or one term to a cell, down or to the right."),
+        select(
+          option(value("none"), "none"),
+          option(value("down"), "down"),
+          option(value("right"), "right"),
+          value <-- spill.map(spillDirection),
+          onChange.mapToValue --> { v =>
+            val n = spillCount(currentSpill())
+            applyFormat(Format(spill = Some(v match {
+              case "down" => Spill.Down(n)
+              case "right" => Spill.Right(n)
+              case _ => Spill.Summary
+            })))
+          }
+        ),
+        input(
+          typ("number"), minAttr("1"), maxAttr(Spill.maxCount.toString), cls("count"),
+          title("How many terms the sequence spills: the cell that holds it shows the first."),
+          disabled <-- spill.map(_.count.isEmpty),
+          value <-- spill.map(s => s.count.fold("")(_.toString)),
+          onChange.mapToValue --> { v =>
+            v.trim.toIntOption.filter(n => n >= 1 && n <= Spill.maxCount).foreach { n =>
+              currentSpill() match {
+                case Spill.Down(_) => applyFormat(Format(spill = Some(Spill.Down(n))))
+                case Spill.Right(_) => applyFormat(Format(spill = Some(Spill.Right(n))))
+                case Spill.Summary => ()
+              }
+            }
+          }
+        )
+      ),
+      label(
         "Width ",
         input(
           typ("number"), minAttr("1"), maxAttr(Formatting.maxWidth.toString), cls("width"),
@@ -187,6 +223,7 @@ object Main:
         p.map(Left(_))
           .orElse(cs.get(ref.name).flatMap(_.error).map(e => Left(s"${ref.name}: $e")))
           .orElse(cs.get(ref.name).flatMap(_.note).map(n => Right(s"${ref.name}: $n")))
+          .orElse(cs.get(ref.name).flatMap(_.spilledFrom).map(a => Right(s"${ref.name}: ${spilledTip(a)}")))
           .getOrElse(Right("Values stay exact where Number can keep them so: try 1/3 + 1/6, sqrt(2) or pi/2, and refer to other cells, as in A1 + B2."))
       }
     div(cls("message"), cls("error") <-- message.map(_.isLeft), child.text <-- message.map(_.merge))
@@ -287,9 +324,10 @@ object Main:
       cls("text") <-- view.map(_.exists(_.input.startsWith("'"))),
       cls("sequence") <-- view.map(_.exists(_.terms.isDefined)),
       cls("noted") <-- view.map(_.exists(_.note.isDefined)),
+      cls("spilled") <-- view.map(_.exists(_.spilledFrom.isDefined)),
       cls("fixed") <-- formatting.signal.map(_.widthOf(ref.column).isDefined),
       styleAttr <-- widthStyle(ref.column),
-      title <-- view.map(_.flatMap(v => v.error.orElse(v.note)).getOrElse("")),
+      title <-- view.map(_.flatMap(v => v.error.orElse(v.note).orElse(v.spilledFrom.map(spilledTip))).getOrElse("")),
       onMountUnmountCallback(
         c => { element = Some(c.thisNode.ref); observer.observe(c.thisNode.ref) },
         _ => { element = None; observer.disconnect() }
@@ -323,6 +361,19 @@ object Main:
 
   // A cell's padding, left and right, in pixels (see index.html).
   private val cellPadding = 16
+
+  // The direction of a spill, as the Spill menu names it.
+  private def spillDirection(spill: Spill): String = spill match {
+    case Spill.Summary => "none"
+    case Spill.Down(_) => "down"
+    case Spill.Right(_) => "right"
+  }
+
+  // What a cell that a sequence spills into says of itself.
+  private def spilledTip(anchor: String): String = s"a term of the sequence in $anchor: type here to stop the sequence short of this cell"
+
+  // How many terms a spill shows, or, for none, how many a new spill shows.
+  private def spillCount(spill: Spill): Int = spill.count.getOrElse(10)
 
   /**
     * As many of a sequence's terms as fit in `width` pixels of `cell`, in its font: whole terms, with "…" after

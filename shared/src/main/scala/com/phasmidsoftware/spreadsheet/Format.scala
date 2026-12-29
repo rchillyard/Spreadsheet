@@ -73,6 +73,67 @@ object DisplayUnit:
   )
 
 /**
+  * How a cell that holds a sequence, such as the primes, shows it (rchillyard/Spreadsheet#2).
+  */
+enum Spill:
+  /**
+    * In the cell itself, as its first terms: `2, 3, 5, 7, …`.
+    */
+  case Summary
+
+  /**
+    * One term to a cell, the first in the cell itself and the rest in the `n - 1` cells below it.
+    */
+  case Down(n: Int)
+
+  /**
+    * One term to a cell, the first in the cell itself and the rest in the `n - 1` cells to its right.
+    */
+  case Right(n: Int)
+
+  /**
+    * How many cells the sequence takes, if it spills: the count of terms shown.
+    */
+  def count: Option[Int] = this match {
+    case Summary => None
+    case Down(n) => Some(n)
+    case Right(n) => Some(n)
+  }
+
+  /**
+    * The offset, in rows and columns, of the cell holding term `i` (from 0) from the cell holding the sequence.
+    */
+  def offset(i: Int): (Int, Int) = this match {
+    case Right(_) => (0, i)
+    case _ => (i, 0)
+  }
+
+object Spill:
+  /**
+    * The most terms a sequence may spill.
+    */
+  val maxCount: Int = 100
+
+  /**
+    * A spill is written in JSON as "none", or as its direction and count: "down 10", "right 5".
+    */
+  given JsonCodec[Spill] = JsonCodec.string.transformOrFail(
+    s =>
+      def counted(n: String)(f: Int => Spill) = n.toIntOption.filter(n => n >= 1 && n <= maxCount).map(f).toRight(s"spill count must be 1 to $maxCount: '$s'")
+      s.trim.split("\\s+").toList match {
+        case List("none") => scala.util.Right(Summary)
+        case List("down", n) => counted(n)(Down(_))
+        case List("right", n) => counted(n)(Right(_))
+        case _ => Left(s"invalid spill: '$s'")
+      },
+    {
+      case Summary => "none"
+      case Down(n) => s"down $n"
+      case Right(n) => s"right $n"
+    }
+  )
+
+/**
   * How the value in a cell is shown. Each setting is optional: one left unset is taken from the formats
   * applied before, and in the end from Number's own rendering.
   *
@@ -82,21 +143,22 @@ object DisplayUnit:
   * @param vulgar  whether a fraction with a glyph of its own is written with it: `⅓` rather than `1/3`.
   *                NOTE Number uses the glyph in every style, so turn this off to see 1/3 as 0.<3>.
   * @param unit    the unit the value is shown in.
+  * @param spill   how a sequence is shown: as a summary in its cell, or one term to a cell, down or to the right.
   */
-final case class Format(decimal: Option[Boolean] = None, style: Option[FractionStyle] = None, vulgar: Option[Boolean] = None, unit: Option[DisplayUnit] = None):
+final case class Format(decimal: Option[Boolean] = None, style: Option[FractionStyle] = None, vulgar: Option[Boolean] = None, unit: Option[DisplayUnit] = None, spill: Option[Spill] = None):
 
   /**
     * This format, with any setting it leaves unset taken from `under`.
     */
   def over(under: Format): Format =
-    Format(decimal.orElse(under.decimal), style.orElse(under.style), vulgar.orElse(under.vulgar), unit.orElse(under.unit))
+    Format(decimal.orElse(under.decimal), style.orElse(under.style), vulgar.orElse(under.vulgar), unit.orElse(under.unit), spill.orElse(under.spill))
 
   /**
     * Whether this format sets every setting that `that` sets, so that `that` makes no difference under it.
     */
   def hides(that: Format): Boolean =
     (that.decimal.isEmpty || decimal.isDefined) && (that.style.isEmpty || style.isDefined) &&
-      (that.vulgar.isEmpty || vulgar.isDefined) && (that.unit.isEmpty || unit.isDefined)
+      (that.vulgar.isEmpty || vulgar.isDefined) && (that.unit.isEmpty || unit.isDefined) && (that.spill.isEmpty || spill.isDefined)
 
   /**
     * Whether this format sets nothing.
@@ -109,7 +171,7 @@ object Format:
   /**
     * Every setting at Number's default: the format a cell has when nothing has been applied to it.
     */
-  val default: Format = Format(Some(false), Some(FractionStyle.Auto), Some(true), Some(DisplayUnit.Plain))
+  val default: Format = Format(Some(false), Some(FractionStyle.Auto), Some(true), Some(DisplayUnit.Plain), Some(Spill.Summary))
 
   given JsonCodec[Format] = DeriveJsonCodec.gen
 

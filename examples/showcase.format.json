@@ -35,6 +35,12 @@
       "format" : {
         "style" : "fraction"
       }
+    },
+    {
+      "range" : "B114",
+      "format" : {
+        "spill" : "down 6"
+      }
     }
   ],
   "widths" : {

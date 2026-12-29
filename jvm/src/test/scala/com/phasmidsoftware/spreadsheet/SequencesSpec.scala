@@ -60,6 +60,57 @@ class SequencesSpec extends AnyFlatSpec with Matchers {
     view.display should startWith("2, 3, 5")
   }
 
+  behavior of "a sequence that spills"
+
+  private def spilling(spill: Spill, cells: (String, String)*): Sheet =
+    val s = cells.foldLeft(Sheet.empty)((s, c) => s.updated(CellRef(c._1), c._2))
+    s.formatted(CellRange.cell(CellRef("B2")), Format(spill = Some(spill)))
+
+  private def shown(s: Sheet): Map[String, String] = s.view.cells.map(c => c.ref -> c.display).toMap
+
+  it should "show one term to a cell, down from the cell that holds it" in {
+    val s = spilling(Spill.Down(4), "B2" -> "primes")
+    val cells = shown(s)
+    List("B2", "B3", "B4", "B5").map(cells) shouldBe List("2", "3", "5", "7")
+    cells.contains("B6") shouldBe false
+    s.view.cells.find(_.ref == "B3").flatMap(_.spilledFrom) shouldBe Some("B2")
+    s.view.cells.find(_.ref == "B3").map(_.input) shouldBe Some("")
+  }
+
+  it should "show one term to a cell, to the right" in {
+    val cells = shown(spilling(Spill.Right(3), "B2" -> "fibonacci"))
+    List("B2", "C2", "D2").map(cells) shouldBe List("0", "1", "1")
+    cells.contains("E2") shouldBe false
+  }
+
+  it should "show each term in the format of the cell it falls in" in {
+    val s = spilling(Spill.Right(3), "B2" -> "convergents(pi)").formatted(CellRange.cell(CellRef("C2")), Format(decimal = Some(true)))
+    shown(s)("C2") shouldBe "3.<142857>"
+    shown(s)("D2") shouldBe "333/106"
+  }
+
+  it should "stop short of a cell that isn't empty, and say so" in {
+    val s = spilling(Spill.Down(5), "B2" -> "primes", "B4" -> "'stop")
+    val cells = shown(s)
+    cells("B3") shouldBe "3"
+    cells("B4") shouldBe "stop"
+    cells.contains("B5") shouldBe false
+    s.view.cells.find(_.ref == "B2").flatMap(_.note) shouldBe Some("the sequence stops short of B4, which isn't empty")
+  }
+
+  it should "give its terms to formulas that refer to them" in {
+    val s = spilling(Spill.Down(3), "B2" -> "primes", "C2" -> "B2 * B3 * B4")
+    s.cell(CellRef("C2")).display shouldBe "30"
+  }
+
+  it should "send no summary of its terms" in {
+    spilling(Spill.Down(3), "B2" -> "primes").cell(CellRef("B2")).terms shouldBe None
+  }
+
+  it should "not be saved: only the cell that holds it is an input" in {
+    spilling(Spill.Down(3), "B2" -> "primes").inputs.keySet shouldBe Set(CellRef("B2"))
+  }
+
   behavior of "Sequences.terms"
 
   it should "give the browser enough terms to fill a wide column, and say there are more" in {
