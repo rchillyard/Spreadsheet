@@ -50,7 +50,7 @@
 '(1 + 2i)(1 − 2i),(1 + 2i) * (1 - 2i),B50,'1² + 2² = 5
 'Euler's identity,e^(i𝛑) + 1,B51,'e^(i𝛑) = −1
 
-'Measurements carry their error,,,'a numeral such as 9.810(5) means 9.810 ± 0.005
+'Measurements carry their error,,,'a numeral such as 9.810(5) means 9.810 with a standard uncertainty of 0.005 (Gaussian)
 "'Foucault pendulum: g, in m/s²",9.810(5)
 "'Its period T, in s",16.50(5)
 "'Its length g(T/2π)², in m",B54 * (B55 / (2 * pi))^2,,'the error follows the arithmetic
