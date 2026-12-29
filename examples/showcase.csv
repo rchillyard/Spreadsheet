@@ -101,4 +101,4 @@
 'The same sum,B100,B101,'in radians: a multiple of 𝛑
 'Massachusetts sales tax,0.0625,B102,'shown as a percentage
 'One third,1/3,B103,'as a percentage
-'Not an angle,2,B104,"'in degrees: shown without the unit, and greyed"
+'Not an angle,2,B104,"'2 isn't an angle, so it can't be shown in degrees: it's shown as it is, greyed"
