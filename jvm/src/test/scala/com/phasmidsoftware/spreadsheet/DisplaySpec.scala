@@ -26,9 +26,19 @@ class DisplaySpec extends AnyFlatSpec with Matchers {
     show("pi/2", Format(style = Some(Fraction))) shouldBe "½𝛑"
   }
   it should "show decimals" in {
-    show("1/3", Format(decimal = Some(true)), Some(8)) shouldBe "0.33333*"
     show("pi/2", Format(decimal = Some(true)), Some(6)) shouldBe "1.571*"
     show("pi/2", Format(decimal = Some(true))) shouldBe "1.570796326794897≈"
+  }
+  it should "show a rational as an exact decimal, with its repeating digits, where that fits" in {
+    show("22/7", Format(decimal = Some(true))) shouldBe "3.<142857>"
+    show("5/12", Format(decimal = Some(true))) shouldBe "0.41<6>"
+    show("-22/7", Format(decimal = Some(true))) shouldBe "-3.<142857>"
+    show("0.1 + 0.2", Format(decimal = Some(true))) shouldBe "0.3"
+    show("1/3", Format(decimal = Some(true)), Some(8)) shouldBe "0.<3>"
+  }
+  it should "show a rational approximately where its exact decimal doesn't fit" in {
+    show("22/7", Format(decimal = Some(true)), Some(8)) shouldBe "3.14286*"
+    show("1/97", Format(decimal = Some(true))) shouldBe "0.01030927835051546≈"
   }
   it should "show a value with no decimal as it is written" in {
     show("i", Format(decimal = Some(true))) shouldBe "√-1"

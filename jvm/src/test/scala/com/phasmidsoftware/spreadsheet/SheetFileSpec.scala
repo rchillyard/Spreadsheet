@@ -88,11 +88,11 @@ class SheetFileSpec extends AnyFlatSpec with Matchers {
     val path = d.resolve("budget.csv")
     val formatPath = d.resolve("budget.format.json")
     SheetFile.formatPathFor(path) shouldBe formatPath
-    val s = sheet("budget", "A1" -> "1/3").formatted(CellRange("A:A"), Format(decimal = Some(true))).withWidth(Column("A"), Some(8))
+    val s = sheet("budget", "A1" -> "22/7").formatted(CellRange("A:A"), Format(decimal = Some(true))).withWidth(Column("A"), Some(8))
     SheetFile.save(s, path).isSuccess shouldBe true
     Files.exists(formatPath) shouldBe true
     SheetFile.load(path) shouldBe Right(s)
-    SheetFile.load(path).map(_.cell(CellRef("A1")).display) shouldBe Right("0.33333*")
+    SheetFile.load(path).map(_.cell(CellRef("A1")).display) shouldBe Right("3.14286*")
     SheetFile.save(s.withFormatting(Formatting.empty), path).isSuccess shouldBe true
     Files.exists(formatPath) shouldBe false
   }

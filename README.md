@@ -54,7 +54,7 @@ selection:
 
 | Setting | Choices |
 |---------|---------|
-| Show | **exactly**, as Number writes the value (`⅓`, `½𝛑`, `√2`), or **as decimals** (`0.33333*`, `1.571*`) |
+| Show | **exactly**, as Number writes the value (`⅓`, `½𝛑`, `√2`), or **as decimals** (`0.<3>`, `1.571*`). A fraction is an exact decimal, its repeating digits in angle brackets, where that fits; otherwise it is approximate |
 | Fractions | **Auto** (`1.5`, `22/7`), **Fraction** (`3/2`) or **Decimal** (`3.<142857>`) |
 | ⅓ glyphs | whether a fraction with a glyph of its own is written with it: `⅓` or `1/3`. Number uses the glyph in every style, so turn this off to see `1/3` as `0.<3>` |
 | Width | for whole columns only: the column's width in characters. Values are fitted to it, and `######` shows that one doesn't fit, as in other spreadsheets. Leave it empty to let the column fit its contents |

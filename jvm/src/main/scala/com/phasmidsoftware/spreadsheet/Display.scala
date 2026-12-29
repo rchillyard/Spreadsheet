@@ -1,6 +1,6 @@
 package com.phasmidsoftware.spreadsheet
 
-import com.phasmidsoftware.number.algebra.eager.Eager
+import com.phasmidsoftware.number.algebra.eager.{Eager, RationalNumber}
 import com.phasmidsoftware.number.core.inner.{Notation, RationalStyle}
 
 /**
@@ -25,8 +25,10 @@ object Display:
   def apply(v: Eager, format: Format, width: Option[Int]): String =
     if format.decimal.contains(true) then
       val w = width.getOrElse(decimalWidth)
-      val decimal = v.render(w, true)
-      if decimal.forall(_ == '#') then v.render(w, false) else decimal
+      exactDecimal(v, w).getOrElse {
+        val decimal = v.render(w, true)
+        if decimal.forall(_ == '#') then v.render(w, false) else decimal
+      }
     else
       val styled = inStyle(v, format)
       width match {
@@ -41,6 +43,21 @@ object Display:
   def inStyle(v: Eager, format: Format): String =
     if format.style.isEmpty && format.vulgar.isEmpty then v.render
     else v.renderInStyle(rationalStyle(format.style.getOrElse(FractionStyle.Auto)), format.vulgar.getOrElse(Notation.useVulgarFractions))
+
+  /**
+    * A rational value `v` as an exact decimal, its repeating digits in angle brackets (22/7 is
+    * `3.<142857>`), if that fits in `width` characters.
+    *
+    * TEMPORARY: `render(width, true)` gives 22/7 as `3.142857142857143≈`, though the value is exact,
+    * so this asks Number for the decimal style itself. When Number's `render(width, true)` uses the
+    * repeating form where it fits (Number#1079), remove this.
+    */
+  def exactDecimal(v: Eager, width: Int): Option[String] = v match {
+    case r: RationalNumber =>
+      val decimal = r.renderInStyle(RationalStyle.Decimal, false, width, width)
+      Option.when(!decimal.contains('/') && length(decimal) <= width)(decimal)
+    case _ => None
+  }
 
   /**
     * Number's style for a fraction style.
