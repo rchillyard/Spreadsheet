@@ -59,7 +59,7 @@
 'π × α,B57 * B58
 'A starred numeral,9.81*,,'9.81 ± 0.005: half a unit in its last place
 'An interval,67.65±0.61%,,"'a ± states the bounds, here as a percentage"
-
+"'A bracketed numeral, typed 9.810[5]",9.810[5],,"'9.810 bounded by ± 0.005, not a standard uncertainty: the same bound as 9.81* above, so it is written that way"
 'Newton's method for √2,,,"'each x is (x + 2/x)/2, from the x above"
 'x₀,1,B64,'a first guess
 'x₁,(B64 + 2/B64)/2,B65,'every step exact; the correct digits double each time
