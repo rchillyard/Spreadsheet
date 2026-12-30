@@ -187,6 +187,16 @@ class SheetSpec extends AnyFlatSpec with Matchers {
     ErrorLog.hasLogged(CellRef("X99"), "X98 * 2") shouldBe false
   }
 
+  it should "say what is wrong with a formula that doesn't parse, and where" in {
+    val s = sheet("A1" -> "1 + * 2", "A2" -> "foo(2)", "A3" -> "(1 + 2", "A4" -> "2 m + 1 s")
+    s.cell(CellRef("A1")) shouldBe CellView("A1", "1 + * 2", "", Some("'*' is not expected here"), errorColumn = Some(4))
+    s.cell(CellRef("A2")).error shouldBe Some("unknown function foo")
+    s.cell(CellRef("A2")).errorColumn shouldBe Some(0)
+    s.cell(CellRef("A3")).error shouldBe Some("the formula ends too soon: expected )")
+    s.cell(CellRef("A3")).errorColumn shouldBe Some(6)
+    s.cell(CellRef("A4")).errorColumn shouldBe None
+  }
+
   behavior of "Sheet with quantities"
 
   it should "evaluate a formula whose numbers carry units" in {

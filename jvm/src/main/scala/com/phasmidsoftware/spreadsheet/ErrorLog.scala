@@ -20,10 +20,12 @@ object ErrorLog:
   /**
     * Log the exception `e`, raised by the formula `input` in the cell `ref`, unless it has been logged already.
     *
+    * @param detail what to log in place of the exception's own message: a parse error's message is the formula
+    *               with a caret line under it, which a one-line log says more briefly.
     * @return whether it was logged now.
     */
-  def report(ref: CellRef, input: String, e: Throwable): Boolean =
-    val message = s"${e.getClass.getName}: ${Option(e.getMessage).getOrElse("(no message)")}"
+  def report(ref: CellRef, input: String, e: Throwable, detail: Option[String] = None): Boolean =
+    val message = s"${e.getClass.getName}: ${detail.orElse(Option(e.getMessage)).getOrElse("(no message)")}"
     val isNew = logged.add((ref, input, message))
     if isNew then logger.warn(s"${ref.name}: $message (input: $input)")
     isNew

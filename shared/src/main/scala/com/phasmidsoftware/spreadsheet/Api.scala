@@ -33,8 +33,10 @@ object Api:
     *                    sequence. Then `display` is the term that falls here, and `input` is empty.
     * @param inNote  why the value isn't shown in the units its format's `in` gives, if it isn't: they aren't
     *                units Number reads, they measure something else, or the value has no units.
+    * @param errorColumn if the formula doesn't parse, where the fault is: its column, in characters from 0 (a 𝛑
+    *                counts as one), so that the browser can mark it. Then `error` says what the fault is.
     */
-  final case class CellView(ref: String, input: String, display: String, error: Option[String], note: Option[String] = None, unit: Option[DisplayUnit] = None, terms: Option[Terms] = None, spilledFrom: Option[String] = None, inNote: Option[String] = None)
+  final case class CellView(ref: String, input: String, display: String, error: Option[String], note: Option[String] = None, unit: Option[DisplayUnit] = None, terms: Option[Terms] = None, spilledFrom: Option[String] = None, inNote: Option[String] = None, errorColumn: Option[Int] = None)
 
   object CellView:
     given JsonCodec[CellView] = DeriveJsonCodec.gen

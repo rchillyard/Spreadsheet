@@ -44,6 +44,9 @@
     .bar.format label.noted, .bar.format label.noted select, .bar.format label.noted input { color: var(--muted); font-style: italic; }
     .message { min-height: 20px; padding-top: 4px; font-size: 13px; color: var(--muted); }
     .message.error { color: var(--error); }
+    .message .formula { margin-left: 1em; color: var(--ink); white-space: pre;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .message .fault { background: var(--error); color: var(--paper); border-radius: 2px; }
     .grid-wrap { overflow: auto; border-top: 1px solid var(--line); }
     table { border-collapse: collapse; font-size: 14px; }
     th, td { border: 1px solid var(--line); height: 26px; padding: 0 8px; white-space: nowrap; user-select: none; }

@@ -144,6 +144,8 @@ object Sheet:
     // For each cell found to be on a cycle, the cycle, starting from that cell.
     private val cycles = mutable.Map.empty[CellRef, List[CellRef]]
     private val results = mutable.Map.empty[CellRef, Either[String, Measure]]
+    // For each cell whose formula doesn't parse, the column of the fault, in characters from 0.
+    private val faults = mutable.Map.empty[CellRef, Int]
     // For each formula being evaluated, innermost first, the references in it that have no value.
     private var unresolved: List[mutable.Set[CellReference]] = Nil
     private val parser = new QuantityFormulaParser(resolve)
@@ -193,7 +195,7 @@ object Sheet:
           case Right(v) =>
             val shown = Display.shown(v, format, width)
             CellView(ref.name, input, shown.text, None, shown.note, Some(shown.unit), inNote = shown.inNote)
-          case Left(e) => CellView(ref.name, input, "", Some(e))
+          case Left(e) => CellView(ref.name, input, "", Some(e), errorColumn = faults.get(ref))
         }
       }
 
@@ -228,11 +230,14 @@ object Sheet:
     // A cell's error is logged (see ErrorLog) with the exception's own message, if it is a root cause: not if
     // the cell only refers to a cell that can't be evaluated, which is logged in its place.
     //
+    // A formula that doesn't parse is diagnosed by Number: its error is what is wrong, such as "unknown function
+    // foo", and the column of the fault is kept for the browser to mark.
+    //
     // Units are checked as the formula is parsed, so a parse can fail because a reference has no value, which
     // gives it no units: A1 + 1 m, where A1 has an error, would fail as adding a number to a length. Such a
     // failure is explained by the references with no value, as a failure to evaluate is.
     private def evaluate(maybeRef: Option[CellRef], input: String): Either[String, Measure] =
-      def log(e: Throwable): Unit = maybeRef.foreach(ErrorLog.report(_, input, e))
+      def log(e: Throwable, detail: Option[String] = None): Unit = maybeRef.foreach(ErrorLog.report(_, input, e, detail))
       def failed(references: Set[CellReference], e: Throwable): String =
         val (explanation, isRootCause) = explain(maybeRef, references, e)
         if isRootCause then log(e)
@@ -240,7 +245,13 @@ object Sheet:
       val missing = mutable.Set.empty[CellReference]
       unresolved = missing :: unresolved
       try parser(input) match {
-        case Failure(e) => Left(failed(missing.toSet, e))
+        case Failure(e) => parser.diagnose(input) match {
+          case Some(d) =>
+            maybeRef.foreach(faults.update(_, d.column))
+            log(e, Some(s"${d.problem}, at column ${d.column + 1}"))
+            Left(d.problem)
+          case None => Left(failed(missing.toSet, e))
+        }
         case Success(q) =>
           val x = Quantity.lazify(q.value)
           Try(Measure(x.materialize, q.unit)).toEither.left.map(failed(x.references, _))

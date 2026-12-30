@@ -242,7 +242,23 @@ object Main:
           .orElse(cs.get(ref.name).flatMap(_.spilledFrom).map(a => Right(s"${ref.name}: ${spilledTip(a)}")))
           .getOrElse(Right("Values stay exact where Number can keep them so: try 1/3 + 1/6, sqrt(2) or pi/2, and refer to other cells, as in A1 + B2."))
       }
-    div(cls("message"), cls("error") <-- message.map(_.isLeft), child.text <-- message.map(_.merge))
+    // A formula that doesn't parse, after its error, with the fault marked: the text before it, it, and after it.
+    val fault: Signal[Option[(String, String, String)]] =
+      problem.signal.combineWith(anchor.signal, cells.signal).map { (p, ref, cs) =>
+        if p.isDefined then None else cs.get(ref.name).flatMap(faultIn)
+      }
+    div(
+      cls("message"),
+      cls("error") <-- message.map(_.isLeft),
+      child.text <-- message.map(_.merge),
+      children <-- fault.map(_.toList.map { (before, at, after) =>
+        span(cls("formula"), before, span(cls("fault"), if at.isEmpty then " " else at), after)
+      })
+    )
+
+  // The formula in a cell that doesn't parse, split around its fault, if it has one.
+  private def faultIn(v: CellView): Option[(String, String, String)] =
+    for column <- v.errorColumn if v.error.isDefined yield Fault.split(v.input, column)
 
   private def grid(formula: Input): HtmlElement =
     val size: Signal[(Int, Int)] = cells.signal.map { cs =>
@@ -422,8 +438,13 @@ object Main:
 
   // Put the cursor in the formula bar without scrolling to it. Scrolling would move the grid under a mouse
   // that is still down, and the cells it passed over would be added to the selection as if dragged.
+  // Focus the formula bar. If the anchor cell's formula doesn't parse, select its fault, ready to be corrected.
   private def focus(formula: Input): Unit =
     formula.ref.focus(new dom.FocusOptions { preventScroll = true })
+    cells.now().get(anchor.now().name).filter(_.input == draft.now()).flatMap(faultIn).foreach { (before, at, _) =>
+      // NOTE after the value is in place: the formula bar takes the draft as it is rendered.
+      dom.window.setTimeout(() => formula.ref.setSelectionRange(before.length, before.length + at.length), 0)
+    }
 
   private def selectCell(ref: CellRef): Unit =
     anchor.set(ref)
