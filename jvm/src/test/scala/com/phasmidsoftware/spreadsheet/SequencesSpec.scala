@@ -3,35 +3,34 @@
  */
 package com.phasmidsoftware.spreadsheet
 
+import com.phasmidsoftware.number.expression.expr.Sequence
+import com.phasmidsoftware.number.top.QuantityFormulaParser
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 class SequencesSpec extends AnyFlatSpec with Matchers {
 
   private def summary(input: String, width: Option[Int] = None, format: Format = Format.default): String =
-    Sequences.summary(Sequences.parse(input).get, format, width)
+    Sequences.summary(sequence(input), format, width)
 
-  behavior of "Sequences.parse"
+  private def sequence(input: String): Sequence = QuantityFormulaParser(input).toOption.flatMap(Sequences.of).get
 
-  it should "know the named sequences, ignoring spaces and case" in {
-    Sequences.parse("primes").map(_.name) shouldBe Some("the primes")
-    Sequences.parse(" Fibonacci ").map(_.name) shouldBe Some("the Fibonacci numbers")
-    Sequences.parse("convergents(pi)").map(_.name) shouldBe Some("the convergents of π")
-    Sequences.parse("convergents( sqrt(2) )").map(_.name) shouldBe Some("the convergents of √2")
-    Sequences.parse("convergents(𝛗)").map(_.name) shouldBe Some("the convergents of φ")
+  behavior of "Sequences.of"
+
+  it should "know the sequences that Number's grammar reads" in {
+    List("primes", "fibonacci", "convergents(pi)", "convergents(sqrt(2))", "convergents(3/7)", "take(primes, 5)")
+      .map(s => QuantityFormulaParser(s).toOption.flatMap(Sequences.of).isDefined) shouldBe List.fill(6)(true)
   }
 
   it should "know nothing else" in {
-    Sequences.parse("1/3") shouldBe None
-    Sequences.parse("convergents(7)") shouldBe None
-    Sequences.parse("'primes") shouldBe None
+    List("1/3", "term(primes, 10)", "2 m").map(s => QuantityFormulaParser(s).toOption.flatMap(Sequences.of)) shouldBe List.fill(3)(None)
   }
 
   behavior of "Sequences.summary"
 
   it should "show as many terms as fit, then …" in {
     summary("primes", Some(20)) shouldBe "2, 3, 5, 7, 11, …"
-    summary("fibonacci", Some(24)) shouldBe "0, 1, 1, 2, 3, 5, 8, …"
+    summary("fibonacci", Some(24)) shouldBe "1, 1, 2, 3, 5, 8, 13, …"
     summary("primes", Some(4)) shouldBe "2, …"
   }
 
@@ -48,7 +47,12 @@ class SequencesSpec extends AnyFlatSpec with Matchers {
 
   it should "show convergents as exact fractions, or as decimals in a decimal format" in {
     summary("convergents(pi)", Some(30)) should startWith("3, 22/7, 333/106, 355/113")
-    summary("convergents(phi)", Some(30), Format.default.copy(decimal = Some(true))) should startWith("1, 2, 1.5, 1.<6>")
+    summary("convergents(𝛗)", Some(30), Format.default.copy(decimal = Some(true))) should startWith("1, 2, 1.5, 1.<6>")
+  }
+
+  it should "show a finite sequence whole, with no …" in {
+    summary("convergents(3/7)") shouldBe "0, ½, 3/7"
+    summary("take(primes, 4)") shouldBe "2, 3, 5, 7"
   }
 
   behavior of "a sheet with a sequence"
@@ -79,7 +83,7 @@ class SequencesSpec extends AnyFlatSpec with Matchers {
 
   it should "show one term to a cell, to the right" in {
     val cells = shown(spilling(Spill.Right(3), "B2" -> "fibonacci"))
-    List("B2", "C2", "D2").map(cells) shouldBe List("0", "1", "1")
+    List("B2", "C2", "D2").map(cells) shouldBe List("1", "1", "2")
     cells.contains("E2") shouldBe false
   }
 
@@ -98,6 +102,12 @@ class SequencesSpec extends AnyFlatSpec with Matchers {
     s.view.cells.find(_.ref == "B2").flatMap(_.note) shouldBe Some("the sequence stops short of B4, which isn't empty")
   }
 
+  it should "stop at the end of a finite sequence" in {
+    val cells = shown(spilling(Spill.Down(5), "B2" -> "convergents(3/7)"))
+    List("B2", "B3", "B4").map(cells) shouldBe List("0", "½", "3/7")
+    cells.contains("B5") shouldBe false
+  }
+
   it should "give its terms to formulas that refer to them" in {
     val s = spilling(Spill.Down(3), "B2" -> "primes", "C2" -> "B2 * B3 * B4")
     s.cell(CellRef("C2")).display shouldBe "30"
@@ -114,7 +124,7 @@ class SequencesSpec extends AnyFlatSpec with Matchers {
   behavior of "Sequences.terms"
 
   it should "give the browser enough terms to fill a wide column, and say there are more" in {
-    val terms = Sequences.terms(Sequences.parse("primes").get, Format.default)
+    val terms = Sequences.terms(sequence("primes"), Format.default)
     terms.more shouldBe true
     terms.summary(terms.shown.size).length should be > Sequences.termsWidth
     terms.summary(terms.shown.size - 1).length should be <= Sequences.termsWidth + 3
@@ -123,6 +133,25 @@ class SequencesSpec extends AnyFlatSpec with Matchers {
   it should "refuse arithmetic on a sequence, as on text" in {
     val s = Sheet.empty.updated(CellRef("A1"), "primes").updated(CellRef("A2"), "A1 + 1")
     s.cell(CellRef("A2")).error shouldBe Some("refers to A1, which holds a sequence")
+  }
+
+  it should "let a formula take terms from a sequence in another cell" in {
+    val s = Sheet.empty.updated(CellRef("A1"), "primes")
+      .updated(CellRef("A2"), "term(A1, 10)").updated(CellRef("A3"), "take(A1, 3)").updated(CellRef("A4"), "sum(A1, 4) * 2 m")
+    s.cell(CellRef("A2")).display shouldBe "29"
+    s.cell(CellRef("A3")).display shouldBe "2, 3, 5"
+    s.cell(CellRef("A4")).display shouldBe "34 m"
+  }
+
+  it should "evaluate the functions of a sequence" in {
+    Sheet.evaluate("term(fibonacci, 10)").map(_.render) shouldBe Right("55")
+    Sheet.evaluate("convergent(pi, 4)").map(_.render) shouldBe Right("355/113")
+    Sheet.evaluate("primes") shouldBe Left("primes is a sequence, which has no single value")
+  }
+
+  it should "pass on Number's explanation of a function of a sequence that fails" in {
+    val s = Sheet.empty.updated(CellRef("A1"), "primes").updated(CellRef("B1"), "0").updated(CellRef("A2"), "term(A1, B1)")
+    s.cell(CellRef("A2")).error.exists(_.startsWith("refers to")) shouldBe false
   }
 
   it should "say what several cells hold" in {
