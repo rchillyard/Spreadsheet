@@ -227,4 +227,13 @@ class SheetSpec extends AnyFlatSpec with Matchers {
     display(s, "A1") shouldBe "2 m"
     s.cell(CellRef("A1")).note shouldBe Some("set to percent, but it is in m")
   }
+
+  it should "show a quantity in the units its format gives, without changing its value" in {
+    val s = sheet("A1" -> "2 m", "A2" -> "A1 * 2", "A3" -> "3").formatted(CellRange("A:A"), Format(in = Some("cm")))
+    display(s, "A1") shouldBe "200 cm"
+    display(s, "A2") shouldBe "400 cm"
+    s.cell(CellRef("A1")).inNote shouldBe None
+    s.cell(CellRef("A3")).inNote shouldBe Some("set to show in cm, but it has no units")
+    Sheet.evaluate("2 m").map(_.render) shouldBe Right("2 m")
+  }
 }

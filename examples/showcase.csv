@@ -129,3 +129,5 @@
 'Metres and centimetres,2 m + 30 cm,30 cm + 2 m,"'a sum is in the left operand's unit, unless only the other's is reached by an exact decimal"
 'Inches and millimetres,1 in + 1 mm,,"'an inch is exactly 25.4 mm, but a millimetre is 5/127 in"
 'Hours and minutes,2 h + 30 min
+"'g, shown in ft/s²",B125,,"'Show in converts how a quantity is shown, not its value: B132 is still in m/s² to a formula"
+"'A metre, shown in feet",1 m,B133,"'exactly 1250/381 ft, since a foot is exactly 0.3048 m"

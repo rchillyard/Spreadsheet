@@ -180,19 +180,19 @@ object Sheet:
       else if input.isEmpty && spilled.contains(ref) then
         val (anchor, i) = spilled(ref)
         val shown = Display.shown(term(anchor, i), format, width)
-        CellView(ref.name, "", shown.text, None, shown.note, Some(shown.unit), spilledFrom = Some(anchor.name))
+        CellView(ref.name, "", shown.text, None, shown.note, Some(shown.unit), spilledFrom = Some(anchor.name), inNote = shown.inNote)
       else Sequences.parse(input) match {
         case Some(_) if spilling.contains(ref) =>
           val shown = Display.shown(term(ref, 0), format, width)
           val stop = blocked.get(ref).map(r => s"the sequence stops short of ${r.name}, which isn't empty")
-          CellView(ref.name, input, shown.text, None, stop.orElse(shown.note), Some(shown.unit))
+          CellView(ref.name, input, shown.text, None, stop.orElse(shown.note), Some(shown.unit), inNote = shown.inNote)
         case Some(sequence) =>
           val terms = Sequences.terms(sequence, format)
           CellView(ref.name, input, Sequences.summary(terms, width), None, terms = Some(terms))
         case None => value(ref) match {
           case Right(v) =>
             val shown = Display.shown(v, format, width)
-            CellView(ref.name, input, shown.text, None, shown.note, Some(shown.unit))
+            CellView(ref.name, input, shown.text, None, shown.note, Some(shown.unit), inNote = shown.inNote)
           case Left(e) => CellView(ref.name, input, "", Some(e))
         }
       }

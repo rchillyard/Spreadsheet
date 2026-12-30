@@ -35,9 +35,8 @@ object FractionStyle:
   * The unit a value is shown in. It changes how the value is shown, not the value: a formula that refers
   * to a cell shown in degrees sees the same angle as before.
   *
-  * For now there are only the units that Number's values can already be shown in. Once Number reads
-  * quantities in formulas, such as `9.81 m/s²`, a unit will be any that Number's units grammar reads, and
-  * a value will be converted to it.
+  * These units are for pure numbers and angles. A quantity, a value with units of its own such as `9.81 m/s²`,
+  * is shown in those, or in the units its format's `in` gives.
   *
   * @param symbol how the unit is written after a value, and in JSON.
   */
@@ -144,21 +143,25 @@ object Spill:
   *                NOTE Number uses the glyph in every style, so turn this off to see 1/3 as 0.<3>.
   * @param unit    the unit the value is shown in.
   * @param spill   how a sequence is shown: as a summary in its cell, or one term to a cell, down or to the right.
+  * @param in      the units a quantity is shown in, as Number's units grammar writes them (`ft/s²`), converted to
+  *                them from its own; empty for its own units. Like `unit`, it changes how the value is shown, not
+  *                the value. Units that Number can't read, or that measure something else, are noted on the cell.
   */
-final case class Format(decimal: Option[Boolean] = None, style: Option[FractionStyle] = None, vulgar: Option[Boolean] = None, unit: Option[DisplayUnit] = None, spill: Option[Spill] = None):
+final case class Format(decimal: Option[Boolean] = None, style: Option[FractionStyle] = None, vulgar: Option[Boolean] = None, unit: Option[DisplayUnit] = None, spill: Option[Spill] = None, in: Option[String] = None):
 
   /**
     * This format, with any setting it leaves unset taken from `under`.
     */
   def over(under: Format): Format =
-    Format(decimal.orElse(under.decimal), style.orElse(under.style), vulgar.orElse(under.vulgar), unit.orElse(under.unit), spill.orElse(under.spill))
+    Format(decimal.orElse(under.decimal), style.orElse(under.style), vulgar.orElse(under.vulgar), unit.orElse(under.unit), spill.orElse(under.spill), in.orElse(under.in))
 
   /**
     * Whether this format sets every setting that `that` sets, so that `that` makes no difference under it.
     */
   def hides(that: Format): Boolean =
     (that.decimal.isEmpty || decimal.isDefined) && (that.style.isEmpty || style.isDefined) &&
-      (that.vulgar.isEmpty || vulgar.isDefined) && (that.unit.isEmpty || unit.isDefined) && (that.spill.isEmpty || spill.isDefined)
+      (that.vulgar.isEmpty || vulgar.isDefined) && (that.unit.isEmpty || unit.isDefined) && (that.spill.isEmpty || spill.isDefined) &&
+      (that.in.isEmpty || in.isDefined)
 
   /**
     * Whether this format sets nothing.
@@ -171,9 +174,10 @@ object Format:
   /**
     * Every setting at Number's default: the format a cell has when nothing has been applied to it.
     */
-  val default: Format = Format(Some(false), Some(FractionStyle.Auto), Some(true), Some(DisplayUnit.Plain), Some(Spill.Summary))
+  val default: Format = Format(Some(false), Some(FractionStyle.Auto), Some(true), Some(DisplayUnit.Plain), Some(Spill.Summary), Some(""))
 
-  given JsonCodec[Format] = DeriveJsonCodec.gen
+  // The units a quantity is shown in are trimmed, so that " ft " and "ft" are one setting.
+  given JsonCodec[Format] = DeriveJsonCodec.gen[Format].transform(f => f.copy(in = f.in.map(_.trim)), identity)
 
 /**
   * A format applied to a range.

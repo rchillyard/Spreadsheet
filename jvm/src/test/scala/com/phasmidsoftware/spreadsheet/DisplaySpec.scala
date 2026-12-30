@@ -123,6 +123,18 @@ class DisplaySpec extends AnyFlatSpec with Matchers {
     show("9.810(5) m/s²", width = Some(8)) shouldBe "########"
     show("2 m", width = Some(2)) shouldBe "##"
   }
+  it should "show a quantity in the units its format gives, converted exactly where the factor is exact" in {
+    show("9.810(5) m/s²", Format(in = Some("ft/s²"))) shouldBe "32.185(16) ft/s²"
+    show("3 kg * 9.81 m/s²", Format(in = Some("N"))) shouldBe "29.43 N"
+    show("1 m", Format(in = Some("ft"))) shouldBe "1250/381 ft"
+    show("2 h + 30 min", Format(in = Some("h"))) shouldBe "2.5 h"
+    show("2 m", Format(in = Some(""))) shouldBe "2 m"
+  }
+  it should "show a quantity in its own units if its format's can't be used, and say why" in {
+    shown("2 m", Format(in = Some("s"))) shouldBe Display.Shown("2 m", inNote = Some("set to show in s, but it is in m, which measures something else"))
+    shown("2 m", Format(in = Some("furlongs"))).inNote shouldBe Some("set to show in furlongs, but Number doesn't read furlongs as units")
+    shown("2", Format(in = Some("m"))) shouldBe Display.Shown("2", inNote = Some("set to show in m, but it has no units"))
+  }
   it should "show a quantity in its own units, whatever unit its format sets, and say why" in {
     shown("2 m", percent) shouldBe Display.Shown("2 m", DisplayUnit.Plain, Some("set to percent, but it is in m"))
     shown("2 m", degrees).note shouldBe Some("set to degrees, but it is in m")

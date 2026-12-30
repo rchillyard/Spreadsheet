@@ -60,6 +60,19 @@ class FormatSpec extends AnyFlatSpec with Matchers {
     decimal.hides(Format(spill = Some(Spill.Down(3)))) shouldBe false
   }
 
+  it should "write the units a quantity is shown in as given, trimmed, and empty for its own" in {
+    Format(in = Some("ft/s²")).toJson shouldBe """{"in":"ft/s²"}"""
+    """{"in":" ft "}""".fromJson[Format] shouldBe Right(Format(in = Some("ft")))
+    """{"in":""}""".fromJson[Format] shouldBe Right(Format(in = Some("")))
+    Format.default.in shouldBe Some("")
+  }
+
+  it should "take the units a quantity is shown in from the format under it, if it sets none" in {
+    Format(decimal = Some(true)).over(Format(in = Some("ft"))) shouldBe Format(decimal = Some(true), in = Some("ft"))
+    Format(in = Some("")).hides(Format(in = Some("ft"))) shouldBe true
+    decimal.hides(Format(in = Some("ft"))) shouldBe false
+  }
+
   behavior of "Spill"
 
   it should "place its terms down or to the right" in {

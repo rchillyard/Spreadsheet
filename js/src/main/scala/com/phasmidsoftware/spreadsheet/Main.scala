@@ -111,6 +111,8 @@ object Main:
     }
     // Why the anchor cell isn't shown in its unit, if it isn't.
     val unitNote: Signal[Option[String]] = cells.signal.combineWith(anchor.signal).map((cs, ref) => cs.get(ref.name).flatMap(_.note))
+    // Why the anchor cell isn't shown in the units its format's "in" gives, if it isn't.
+    val inNote: Signal[Option[String]] = cells.signal.combineWith(anchor.signal).map((cs, ref) => cs.get(ref.name).flatMap(_.inNote))
     // How the anchor cell spills a sequence, and that now, for the spill controls' handlers.
     val spill: Signal[Spill] = current.map(_.spill.getOrElse(Spill.Summary))
     def currentSpill(): Spill = formatting.now().formatOf(anchor.now()).spill.getOrElse(Spill.Summary)
@@ -163,6 +165,17 @@ object Main:
         )
       ),
       label(
+        "Show in ",
+        // Greyed, but still usable, when the selected cell's value can't be shown in these units.
+        cls("noted") <-- inNote.map(_.isDefined),
+        title <-- inNote.map(_.getOrElse("The units a quantity is shown in, such as ft/s² or km: it is converted to them. Leave empty for its own.")),
+        input(
+          typ("text"), cls("in"), placeholder("own units"),
+          value <-- current.map(_.in.getOrElse("")),
+          onChange.mapToValue --> (v => applyFormat(Format(in = Some(v.trim))))
+        )
+      ),
+      label(
         "Spill ",
         title("How a sequence, such as primes, is shown: its first terms in its cell, or one term to a cell, down or to the right."),
         select(
@@ -209,6 +222,9 @@ object Main:
       button("Clear formats", onClick --> (_ => clearFormats()))
     )
 
+  // Why a cell is shown otherwise than its format asks, if it is: its unit's note and its units' note, together.
+  private def notes(v: CellView): Option[String] = Option((v.note ++ v.inNote).mkString("; ")).filter(_.nonEmpty)
+
   // How the format bar names a unit.
   private def unitName(u: DisplayUnit): String = u match {
     case DisplayUnit.Plain => "none"
@@ -222,7 +238,7 @@ object Main:
       problem.signal.combineWith(anchor.signal, cells.signal).map { (p, ref, cs) =>
         p.map(Left(_))
           .orElse(cs.get(ref.name).flatMap(_.error).map(e => Left(s"${ref.name}: $e")))
-          .orElse(cs.get(ref.name).flatMap(_.note).map(n => Right(s"${ref.name}: $n")))
+          .orElse(cs.get(ref.name).flatMap(notes).map(n => Right(s"${ref.name}: $n")))
           .orElse(cs.get(ref.name).flatMap(_.spilledFrom).map(a => Right(s"${ref.name}: ${spilledTip(a)}")))
           .getOrElse(Right("Values stay exact where Number can keep them so: try 1/3 + 1/6, sqrt(2) or pi/2, and refer to other cells, as in A1 + B2."))
       }
@@ -323,11 +339,11 @@ object Main:
       cls("error") <-- view.map(_.exists(_.error.isDefined)),
       cls("text") <-- view.map(_.exists(_.input.startsWith("'"))),
       cls("sequence") <-- view.map(_.exists(_.terms.isDefined)),
-      cls("noted") <-- view.map(_.exists(_.note.isDefined)),
+      cls("noted") <-- view.map(_.flatMap(notes).isDefined),
       cls("spilled") <-- view.map(_.exists(_.spilledFrom.isDefined)),
       cls("fixed") <-- formatting.signal.map(_.widthOf(ref.column).isDefined),
       styleAttr <-- widthStyle(ref.column),
-      title <-- view.map(_.flatMap(v => v.error.orElse(v.note).orElse(v.spilledFrom.map(spilledTip))).getOrElse("")),
+      title <-- view.map(_.flatMap(v => v.error.orElse(notes(v)).orElse(v.spilledFrom.map(spilledTip))).getOrElse("")),
       onMountUnmountCallback(
         c => { element = Some(c.thisNode.ref); observer.observe(c.thisNode.ref) },
         _ => { element = None; observer.disconnect() }

@@ -29,8 +29,9 @@ object Display:
     * @param unit the unit it is shown in: the format's, or, if the format sets none or one that can't
     *             apply to the value, the value's own.
     * @param note why it isn't shown in the format's unit, if it can't be.
+    * @param inNote why it isn't shown in the units of the format's `in`, if it can't be.
     */
-  final case class Shown(text: String, unit: DisplayUnit = DisplayUnit.Plain, note: Option[String] = None)
+  final case class Shown(text: String, unit: DisplayUnit = DisplayUnit.Plain, note: Option[String] = None, inNote: Option[String] = None)
 
   /**
     * The value `v` as a cell with format `format` shows it, in at most `width` characters if a width is given.
@@ -47,16 +48,19 @@ object Display:
     * given, and why it isn't shown in the format's unit, if it can't be.
     *
     * A value with units, such as 67.65(41) m, is shown as its number in the format's style, then its units'
-    * symbol: the format's unit (percent, radians or degrees) applies only to a pure number.
+    * symbol: in the units the format's `in` gives, if it gives some that the value converts to, and otherwise
+    * in its own. The format's unit (percent, radians or degrees) applies only to a pure number.
     */
   def shown(m: Measure, format: Format, width: Option[Int]): Shown =
-    if m.isPure then shown(m.number, format, width)
+    val in = format.in.filter(_.nonEmpty)
+    if m.isPure then shown(m.number, format, width).copy(inNote = in.map(u => s"set to show in $u, but it has no units"))
     else
-      val text = withSymbol(m.number, s" ${m.symbol}", format, width)
-      format.unit.filterNot(_ == DisplayUnit.Plain) match {
-        case Some(unit) => Shown(text, note = Some(s"set to ${name(unit)}, but it is in ${m.symbol}"))
-        case None => Shown(text)
+      val (converted, inNote) = in.fold((m, None)) { u =>
+        m.in(u).fold(why => (m, Some(s"set to show in $u, but $why")), (_, None))
       }
+      val text = withSymbol(converted.number, s" ${converted.symbol}", format, width)
+      val note = format.unit.filterNot(_ == DisplayUnit.Plain).map(unit => s"set to ${name(unit)}, but it is in ${m.symbol}")
+      Shown(text, note = note, inNote = inNote)
 
   /**
     * The pure number `v` as a cell with format `format` shows it, in at most `width` characters if a width is

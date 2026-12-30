@@ -47,6 +47,18 @@
       "format" : {
         "spill" : "right 6"
       }
+    },
+    {
+      "range" : "B133:C133",
+      "format" : {
+        "in" : "ft"
+      }
+    },
+    {
+      "range" : "B132",
+      "format" : {
+        "in" : "ft/s²"
+      }
     }
   ],
   "widths" : {

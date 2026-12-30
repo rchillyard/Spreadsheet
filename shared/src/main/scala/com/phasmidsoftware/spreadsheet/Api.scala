@@ -31,8 +31,10 @@ object Api:
     *                sequence that spills (see [[Spill]]) has none: its cell shows its first term.
     * @param spilledFrom if a sequence spills into this cell, which is otherwise empty, the cell that holds the
     *                    sequence. Then `display` is the term that falls here, and `input` is empty.
+    * @param inNote  why the value isn't shown in the units its format's `in` gives, if it isn't: they aren't
+    *                units Number reads, they measure something else, or the value has no units.
     */
-  final case class CellView(ref: String, input: String, display: String, error: Option[String], note: Option[String] = None, unit: Option[DisplayUnit] = None, terms: Option[Terms] = None, spilledFrom: Option[String] = None)
+  final case class CellView(ref: String, input: String, display: String, error: Option[String], note: Option[String] = None, unit: Option[DisplayUnit] = None, terms: Option[Terms] = None, spilledFrom: Option[String] = None, inNote: Option[String] = None)
 
   object CellView:
     given JsonCodec[CellView] = DeriveJsonCodec.gen

@@ -65,6 +65,7 @@ selection:
 | Fractions | **Auto** (`1.5`, `22/7`), **Fraction** (`3/2`) or **Decimal** (`3.<142857>`) |
 | ⅓ glyphs | whether a fraction with a glyph of its own is written with it: `⅓` or `1/3`. Number uses the glyph in every style, so turn this off to see `1/3` as `0.<3>` |
 | Unit | the unit values are shown in: **none**, **percent**, **radians** or **degrees**. See below |
+| Show in | the units a quantity is shown in, typed as in a formula: `ft/s²`, `km`, `N`. It is converted to them from its own. Leave empty for its own. See [Quantities](#quantities) |
 | Spill | how a cell that holds a sequence shows it: **none**, its first terms in the cell, or one term to a cell, **down** or **right**, for as many terms as the count beside it. See [Sequences](#sequences) |
 | Width | for whole columns only: the column's width in characters. Values are fitted to it, and `######` shows that one doesn't fit, as in other spreadsheets. Leave it empty to let the column fit its contents |
 
@@ -131,6 +132,13 @@ with g in B1 and a period in B2, `B1 * (B2 / (2 * pi))^2` shows `67.65(41) m`.
   a metre as `1 m / 3`.
 - A number with no units is a pure number, as before, and is shown as before.
 
+To see a quantity in other units, type them in the format bar's **Show in**: g in m/s² shown in `ft/s²` is
+`32.185(16) ft/s²`. Like Unit, this changes how the value is shown, not the value: a formula that refers to
+the cell still sees m/s². The conversion is exact where the factor is, so 1 m in `ft` is `1250/381 ft`;
+show it as decimals to see `3.280839895013123≈ ft`. Units that Number doesn't read, units that measure
+something else (a length shown in `s`), and a pure number are shown as they are, and the reason is given
+when the cell is selected.
+
 Number reads and evaluates the units (`QuantityFormulaParser`, from Number 1.16.0).
 
 ### Sequences
@@ -188,7 +196,8 @@ The build is an sbt cross-project, because Number runs only on the JVM:
 The server holds one spreadsheet:
 
 - `GET /api/sheet` returns the sheet's name, every non-empty cell (shown in its format, with the unit
-  it is shown in, a `note` if it can't be shown in its format's unit, and, if it holds a sequence,
+  it is shown in, a `note` if it can't be shown in its format's unit, an `inNote` if it can't be shown in
+  its format's `in` units, and, if it holds a sequence,
   its first `terms`, for the browser to fit to the cell), the cells sequences spill into (each with
   `spilledFrom`, the cell that holds the sequence), and the formats and column
   widths. Every response tells the browser not to keep it, so a rebuilt UI is seen on the next reload.
@@ -196,7 +205,8 @@ The server holds one spreadsheet:
 - `POST /api/formats` with `{"range": "B:B", "format": {"decimal": true}}` applies a format to a range;
   the settings it leaves out are not changed. `format` may have `decimal` (true or false), `style`
   (`auto`, `fraction` or `decimal`), `vulgar` (true or false), `unit` (`"none"`, `"%"`, `"rad"` or
-  `"°"`) and `spill` (`"none"`, or a direction and a count: `"down 10"`, `"right 5"`).
+  `"°"`), `spill` (`"none"`, or a direction and a count: `"down 10"`, `"right 5"`) and `in` (the units a
+  quantity is shown in, such as `"ft/s²"`, or `""` for its own).
 - `DELETE /api/formats/A1:C5` clears the formats of a range.
 - `PUT /api/columns/B/width` (or `/api/columns/B:D/width`) with `{"width": 12}` sets the width of
   columns; `{}` lets them fit their contents again.
@@ -216,4 +226,3 @@ runs the JVM tests and the Scala.js tests (the `shared` tests run on both).
 ## Not yet
 
 - Other sheets, ranges such as `A1:A10`, and functions over them such as `SUM`.
-- Showing a quantity in other units, such as m/s² as ft/s², as a format (#1).
