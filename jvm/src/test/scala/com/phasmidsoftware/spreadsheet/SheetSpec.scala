@@ -186,4 +186,45 @@ class SheetSpec extends AnyFlatSpec with Matchers {
     ErrorLog.hasLogged(CellRef("X98"), "X97 + 1") shouldBe false
     ErrorLog.hasLogged(CellRef("X99"), "X98 * 2") shouldBe false
   }
+
+  behavior of "Sheet with quantities"
+
+  it should "evaluate a formula whose numbers carry units" in {
+    Sheet.evaluate("9.810(5) m/s² * (16.50(5) s / (2*pi))^2").map(_.render) shouldBe Right("67.65(41) m")
+    Sheet.evaluate("1 m * 1 m").map(_.render) shouldBe Right("1 m²")
+    Sheet.evaluate("1/3").map(_.isPure) shouldBe Right(true)
+  }
+
+  it should "give a sum in the unit both operands reach with an exact decimal, else the left operand's" in {
+    Sheet.evaluate("2 m + 30 cm").map(_.render) shouldBe Right("2.3 m")
+    Sheet.evaluate("30 cm + 2 m").map(_.render) shouldBe Right("230 cm")
+    Sheet.evaluate("1 in + 1 mm").map(_.render) shouldBe Right("26.4 mm")
+  }
+
+  it should "give a formula the units of the cells it refers to" in {
+    val s = sheet("A1" -> "9.810(5) m/s²", "A2" -> "16.50(5) s", "A3" -> "A1 * (A2 / (2*pi))^2", "A4" -> "A3 / A2^2")
+    display(s, "A1") shouldBe "9.810(5) m/s²"
+    display(s, "A3") shouldBe "67.65(41) m"
+    display(s, "A4") shouldBe "0.2485(21) m/s²"
+  }
+
+  it should "say why units don't combine" in {
+    val s = sheet("A1" -> "1 m + 1 s", "A2" -> "sin(1 m)", "A3" -> "2 m", "A4" -> "A3 + 1 s")
+    error(s, "A1") shouldBe Some("cannot add a quantity in m to one in s")
+    error(s, "A2") shouldBe Some("sin needs a dimensionless argument, not one in m")
+    error(s, "A4") shouldBe Some("cannot add a quantity in m to one in s")
+  }
+
+  it should "blame a cell with no value, not the units it lacks" in {
+    val s = sheet("W97" -> "1 + * 4", "W98" -> "W97 + 1 m", "W99" -> "'text", "V99" -> "W99 + 1 m")
+    error(s, "W98") shouldBe Some("refers to W97, which can't be evaluated")
+    error(s, "V99") shouldBe Some("refers to W99, which holds text")
+    ErrorLog.hasLogged(CellRef("W98"), "W97 + 1 m") shouldBe false
+  }
+
+  it should "not show a quantity in percent, radians or degrees, and say why" in {
+    val s = sheet("A1" -> "2 m").formatted(CellRange.cell(CellRef("A1")), Format(unit = Some(DisplayUnit.Percent)))
+    display(s, "A1") shouldBe "2 m"
+    s.cell(CellRef("A1")).note shouldBe Some("set to percent, but it is in m")
+  }
 }

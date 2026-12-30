@@ -12,6 +12,7 @@ import com.phasmidsoftware.number.core.inner.{Notation, Rational, RationalStyle}
   * with `render(width, decimal)`, which uses Number's default style.
   *
   * A value shown in a unit is converted to it, then shown in the same way, followed by the unit's symbol.
+  * A value that has units of its own, from its formula, is shown with their symbol in the same way.
   * Number has its own forms for these units, a percentage `RationalNumber` and an `Angle` in degrees,
   * but `render(width, true)` ignores them (an angle of 90° is `1.570796326794897≈`), so they aren't used.
   */
@@ -37,7 +38,28 @@ object Display:
   def apply(v: Eager, format: Format, width: Option[Int]): String = shown(v, format, width).text
 
   /**
-    * The value `v` as a cell with format `format` shows it, in at most `width` characters if a width is
+    * The value `m` as a cell with format `format` shows it, in at most `width` characters if a width is given.
+    */
+  def apply(m: Measure, format: Format, width: Option[Int]): String = shown(m, format, width).text
+
+  /**
+    * The value `m` as a cell with format `format` shows it, in at most `width` characters if a width is
+    * given, and why it isn't shown in the format's unit, if it can't be.
+    *
+    * A value with units, such as 67.65(41) m, is shown as its number in the format's style, then its units'
+    * symbol: the format's unit (percent, radians or degrees) applies only to a pure number.
+    */
+  def shown(m: Measure, format: Format, width: Option[Int]): Shown =
+    if m.isPure then shown(m.number, format, width)
+    else
+      val text = withSymbol(m.number, s" ${m.symbol}", format, width)
+      format.unit.filterNot(_ == DisplayUnit.Plain) match {
+        case Some(unit) => Shown(text, note = Some(s"set to ${name(unit)}, but it is in ${m.symbol}"))
+        case None => Shown(text)
+      }
+
+  /**
+    * The pure number `v` as a cell with format `format` shows it, in at most `width` characters if a width is
     * given, and why it isn't shown in the format's unit, if it can't be.
     */
   def shown(v: Eager, format: Format, width: Option[Int]): Shown =

@@ -1,8 +1,8 @@
 package com.phasmidsoftware.spreadsheet
 
-import com.phasmidsoftware.number.algebra.core.{CellReference, Valuable}
+import com.phasmidsoftware.number.algebra.core.CellReference
 import com.phasmidsoftware.number.algebra.eager.{Eager, WholeNumber}
-import com.phasmidsoftware.number.expression.parse.PlainParser
+import com.phasmidsoftware.number.top.{Quantity, QuantityFormulaParser}
 import com.phasmidsoftware.spreadsheet.Api.{CellView, SheetView}
 
 import scala.collection.mutable
@@ -12,6 +12,8 @@ import scala.util.{Failure, Success, Try}
   * The server's spreadsheet: what the user typed into each non-empty cell.
   *
   * A cell holds a formula in Number's plain syntax, such as `1/3`, `pi/2`, `sqrt(2)` or `A1 * 2 + B3`.
+  * A number in a formula can carry units, as in `9.810(5) m/s² * (16.50(5) s / (2*pi))^2`, which is in m: the
+  * cell's value is then a quantity (see [[Measure]]), and a formula that refers to the cell takes its units.
   * Values are not stored: each time the sheet is viewed, every formula is parsed again and evaluated
   * against the others, so a change to one cell is seen by every cell that refers to it.
   *
@@ -110,7 +112,7 @@ object Sheet:
     *
     * @return its value, or a message saying why it could not be parsed or evaluated.
     */
-  def evaluate(input: String): Either[String, Eager] = Calculation(defaultName, Map.empty, Formatting.empty).evaluate(input)
+  def evaluate(input: String): Either[String, Measure] = Calculation(defaultName, Map.empty, Formatting.empty).evaluate(input)
 
   /**
     * Whether a cell's input is text rather than a formula: it starts with an apostrophe.
@@ -141,8 +143,10 @@ object Sheet:
     private var resolving: List[CellRef] = Nil
     // For each cell found to be on a cycle, the cycle, starting from that cell.
     private val cycles = mutable.Map.empty[CellRef, List[CellRef]]
-    private val results = mutable.Map.empty[CellRef, Either[String, Eager]]
-    private val parser = new PlainParser(resolve)
+    private val results = mutable.Map.empty[CellRef, Either[String, Measure]]
+    // For each formula being evaluated, innermost first, the references in it that have no value.
+    private var unresolved: List[mutable.Set[CellReference]] = Nil
+    private val parser = new QuantityFormulaParser(resolve)
 
     // The sequences that spill, by the cell that holds each one.
     private val spilling: Map[CellRef, NamedSequence] = inputs.toList.flatMap { (ref, input) =>
@@ -155,7 +159,7 @@ object Sheet:
     //
     // A spill stops short of a cell that isn't empty, or that an earlier spill (in row then column order) has
     // taken, rather than covering it; and at the edge of the sheet, and the end of a finite sequence.
-    private val (spilled, blocked): (Map[CellRef, (CellRef, Int)], Map[CellRef, CellRef]) =
+    private val spills: (Map[CellRef, (CellRef, Int)], Map[CellRef, CellRef]) =
       spilling.keys.toList.sorted.foldLeft((Map.empty[CellRef, (CellRef, Int)], Map.empty[CellRef, CellRef])) {
         case ((taken, stopped), anchor) =>
           val spill = formatting.formatOf(anchor).spill.getOrElse(Spill.Summary)
@@ -167,6 +171,7 @@ object Sheet:
           val stop = cells.drop(free.size).headOption.map(_._1)
           (taken ++ free.map((ref, i) => ref -> (anchor, i)), stopped ++ stop.map(anchor -> _))
       }
+    private val (spilled, blocked) = spills
 
     def cell(ref: CellRef, input: String): CellView =
       val format = formatting.formatOf(ref)
@@ -202,13 +207,13 @@ object Sheet:
       * sequence. A sequence that spills is one term to a cell: the cell that holds it has the first, and each
       * cell it spills into has its own.
       */
-    def value(ref: CellRef): Either[String, Eager] =
+    def value(ref: CellRef): Either[String, Measure] =
       results.get(ref) match {
         case Some(result) => result
         case None =>
           val result = inputs.get(ref) match {
-            case None => Right(spilled.get(ref).fold[Eager](WholeNumber(0))((anchor, i) => term(anchor, i)))
-            case Some(_) if spilling.contains(ref) => Right(term(ref, 0))
+            case None => Right(Measure.pure(spilled.get(ref).fold(WholeNumber(0))((anchor, i) => term(anchor, i))))
+            case Some(_) if spilling.contains(ref) => Right(Measure.pure(term(ref, 0)))
             case Some(input) => holding(input).fold(evaluateAs(ref, input))(what => Left(s"${ref.name} holds $what"))
           }
           results.put(ref, result)
@@ -218,24 +223,31 @@ object Sheet:
     // Term i (from 0) of the sequence that spills from `anchor`.
     private def term(anchor: CellRef, i: Int): Eager = spilling(anchor).terms(i)
 
-    def evaluate(input: String): Either[String, Eager] = evaluate(None, input)
+    def evaluate(input: String): Either[String, Measure] = evaluate(None, input)
 
     // A cell's error is logged (see ErrorLog) with the exception's own message, if it is a root cause: not if
     // the cell only refers to a cell that can't be evaluated, which is logged in its place.
-    private def evaluate(maybeRef: Option[CellRef], input: String): Either[String, Eager] =
+    //
+    // Units are checked as the formula is parsed, so a parse can fail because a reference has no value, which
+    // gives it no units: A1 + 1 m, where A1 has an error, would fail as adding a number to a length. Such a
+    // failure is explained by the references with no value, as a failure to evaluate is.
+    private def evaluate(maybeRef: Option[CellRef], input: String): Either[String, Measure] =
       def log(e: Throwable): Unit = maybeRef.foreach(ErrorLog.report(_, input, e))
-      parser(input) match {
-        case Failure(e) =>
-          log(e)
-          Left(message(e))
-        case Success(x) => Try(x.materialize).toEither.left.map { e =>
-          val (explanation, isRootCause) = explain(maybeRef, x.references, e)
-          if isRootCause then log(e)
-          explanation
-        }
+      def failed(references: Set[CellReference], e: Throwable): String =
+        val (explanation, isRootCause) = explain(maybeRef, references, e)
+        if isRootCause then log(e)
+        explanation
+      val missing = mutable.Set.empty[CellReference]
+      unresolved = missing :: unresolved
+      try parser(input) match {
+        case Failure(e) => Left(failed(missing.toSet, e))
+        case Success(q) =>
+          val x = Quantity.lazify(q.value)
+          Try(Measure(x.materialize, q.unit)).toEither.left.map(failed(x.references, _))
       }
+      finally unresolved = unresolved.tail
 
-    private def evaluateAs(ref: CellRef, input: String): Either[String, Eager] =
+    private def evaluateAs(ref: CellRef, input: String): Either[String, Measure] =
       resolving = ref :: resolving
       try evaluate(Some(ref), input)
       finally resolving = resolving.tail
@@ -245,15 +257,18 @@ object Sheet:
     //
     // TEMPORARY: a reference to another sheet, such as Sheet2!A1, has no value, because the server holds only
     // one sheet. Once it holds several, this should look the reference up in the sheet it names.
-    private def resolve(r: CellReference): Option[Valuable] =
-      if !isLocal(r) then None
-      else CellRef.parse(r.cell).flatMap { ref =>
-        if resolving.contains(ref) then
-          val cycle = resolving.reverse.dropWhile(_ != ref)
-          cycle.indices.foreach(i => cycles(cycle(i)) = cycle.drop(i) ++ cycle.take(i))
-          None
-        else value(ref).toOption
-      }
+    private def resolve(r: CellReference): Option[Quantity[?]] =
+      val result =
+        if !isLocal(r) then None
+        else CellRef.parse(r.cell).flatMap { ref =>
+          if resolving.contains(ref) then
+            val cycle = resolving.reverse.dropWhile(_ != ref)
+            cycle.indices.foreach(i => cycles(cycle(i)) = cycle.drop(i) ++ cycle.take(i))
+            None
+          else value(ref).toOption.map(_.quantity)
+        }
+      if result.isEmpty then unresolved.headOption.foreach(_ += r)
+      result
 
     /**
       * Why a formula with these references could not be evaluated: the cell is on a cycle, it refers to a

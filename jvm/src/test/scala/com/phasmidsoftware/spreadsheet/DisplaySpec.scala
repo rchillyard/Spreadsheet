@@ -112,4 +112,19 @@ class DisplaySpec extends AnyFlatSpec with Matchers {
     shown("pi/2", degrees).unit shouldBe DisplayUnit.Degrees
     shown("1/4", percent).unit shouldBe DisplayUnit.Percent
   }
+  it should "show a quantity's number in the format's style, then its units" in {
+    show("2/3 * 1 m") shouldBe "⅔ m"
+    show("2/3 * 1 m", Format(style = Some(Fraction), vulgar = Some(false))) shouldBe "2/3 m"
+    show("2/3 * 1 m", decimals) shouldBe "0.<6> m"
+    show("9.81 m/s²") shouldBe "9.81 m/s²"
+  }
+  it should "fit a quantity, units and all, to a width, or show hashes" in {
+    show("16.50(5) s", width = Some(8)) shouldBe "16.* s"
+    show("9.810(5) m/s²", width = Some(8)) shouldBe "########"
+    show("2 m", width = Some(2)) shouldBe "##"
+  }
+  it should "show a quantity in its own units, whatever unit its format sets, and say why" in {
+    shown("2 m", percent) shouldBe Display.Shown("2 m", DisplayUnit.Plain, Some("set to percent, but it is in m"))
+    shown("2 m", degrees).note shouldBe Some("set to degrees, but it is in m")
+  }
 }

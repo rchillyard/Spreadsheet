@@ -38,7 +38,8 @@ Escape abandons the edit. Start an input with an apostrophe to make it text, as 
 
 `examples/showcase.csv` shows off Number in a sheet, with examples drawn from its worksheets: fractions
 that stay exact, roots, the golden ratio, π, e and i, measurements that carry their error, Newton's
-method for √2, Fibonacci numbers tending to 𝛗, and angles and percentages shown in units. Column C
+method for √2, Fibonacci numbers tending to 𝛗, angles and percentages shown in units, sequences, and
+quantities with units, such as the length of a pendulum computed from its period. Column C
 shows each value as a decimal, so the exact and the decimal forms sit side by side.
 
 ```
@@ -81,7 +82,9 @@ wrapped, only shortened.
 ### Units
 
 A unit changes how a value is shown, not the value: a formula that refers to a cell shown in degrees
-sees the same angle as before.
+sees the same angle as before. These units are for pure numbers and angles: a value that has units of its
+own, from its formula (see [Quantities](#quantities)), is always shown in those, and the cell's note says
+so if another unit is set.
 
 | Unit | Shows | Applies to |
 |------|-------|------------|
@@ -110,6 +113,25 @@ A formula can refer to other cells by name, as in `A1 * 3` or `sqrt(A2 * 2)`.
   rather than evaluated forever.
 - A reference can name its own sheet, as in `budget!A1`, which means the same as `A1`. References to
   other sheets, such as `Sheet2!A1`, are read but not supported yet.
+
+### Quantities
+
+A number in a formula can carry units (#1): `9.810(5) m/s²`, `16.50(5) s`, `3 kg`, `2 h + 30 min`. The
+units follow the numeral, with or without a space, and the cell shows its value followed by its units.
+A formula's units follow from its arithmetic, and a formula that refers to a cell takes that cell's units:
+with g in B1 and a period in B2, `B1 * (B2 / (2 * pi))^2` shows `67.65(41) m`.
+
+- A product, a quotient, a square root or an exact power combines units: (m/s²)·s² is m, 1 m · 1 m is m².
+- A sum needs both sides in one dimension. It is in the left operand's unit, unless only the right
+  operand's is one that both reach by an exact decimal factor: `2 m + 30 cm` is `2.3 m`, `30 cm + 2 m` is
+  `230 cm`, and `1 in + 1 mm` is `26.4 mm`, since an inch is exactly 25.4 mm.
+- Adding a length to a time (`1 m + 1 s`), an exponent with units, and a function such as `sin` of a value
+  with units are errors, and the cell says why.
+- Units belong to the numeral just before them, so `1/3 m` is 1 / (3 m), shown `⅓ 1/m`. Write a third of
+  a metre as `1 m / 3`.
+- A number with no units is a pure number, as before, and is shown as before.
+
+Number reads and evaluates the units (`QuantityFormulaParser`, from Number 1.16.0).
 
 ### Sequences
 
@@ -160,7 +182,7 @@ The build is an sbt cross-project, because Number runs only on the JVM:
 | Module | Platform | Contents |
 |--------|----------|----------|
 | `shared` | JVM and Scala.js | `Column`, `CellRef` and `CellRange` (`AB12`, `A1:C5`, `B:D`, `3:5`), `Format` and `Formatting`, `Csv`, and the JSON messages in `Api` |
-| `jvm` | JVM | `SpreadsheetServer` (ZIO HTTP), `Sheet` (cells and their values), `Display` (a value in its format and width), `Sequences` (cells that hold sequences), `ErrorLog`, `SheetFile` (CSV and format files), `Elements`, `Spreadsheet` (text rendering) |
+| `jvm` | JVM | `SpreadsheetServer` (ZIO HTTP), `Sheet` (cells and their values), `Measure` (a value and its units), `Display` (a value in its format and width), `Sequences` (cells that hold sequences), `ErrorLog`, `SheetFile` (CSV and format files), `Elements`, `Spreadsheet` (text rendering) |
 | `js` | Scala.js | the browser UI, written with Laminar |
 
 The server holds one spreadsheet:
@@ -194,6 +216,4 @@ runs the JVM tests and the Scala.js tests (the `shared` tests run on both).
 ## Not yet
 
 - Other sheets, ranges such as `A1:A10`, and functions over them such as `SUM`.
-- Quantities: numbers with units, such as `9.81 m/s²`. Number has them: `QuantityParser` reads a number
-  with units, using the units syntax of `UnitsGrammar`. Spreadsheet doesn't use them yet, and the plain
-  formula grammar it uses doesn't accept units inside a formula.
+- Showing a quantity in other units, such as m/s² as ft/s², as a format (#1).

@@ -120,3 +120,12 @@
 
 "'Spilled across: one term to a cell, along the row"
 "'The first six primes, from B to G",primes
+
+'Quantities: numbers with units,,,"'units follow a numeral, as in 9.810(5) m/s², and a formula's units follow from its arithmetic"
+'Foucault pendulum: g,9.810(5) m/s²
+'Its period T,16.50(5) s
+'Its length g(T/2π)²,B125 * (B126 / (2 * pi))^2,,'m/s² × s² is m
+"'g again, from the length and period",B127 * (2 * pi / B126)^2,,"'its error has grown: the arithmetic treats the length and the period as independent, though the length came from the period"
+'Metres and centimetres,2 m + 30 cm,30 cm + 2 m,"'a sum is in the left operand's unit, unless only the other's is reached by an exact decimal"
+'Inches and millimetres,1 in + 1 mm,,"'an inch is exactly 25.4 mm, but a millimetre is 5/127 in"
+'Hours and minutes,2 h + 30 min
