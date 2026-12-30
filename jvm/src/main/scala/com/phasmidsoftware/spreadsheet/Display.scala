@@ -51,36 +51,52 @@ object Display:
     * symbol: in the units the format's `in` gives, if it gives some that the value converts to, and otherwise
     * in its own. The format's unit (percent, radians or degrees) applies only to a pure number.
     */
-  def shown(m: Measure, format: Format, width: Option[Int]): Shown =
+  def shown(m: Measure, format: Format, width: Option[Int]): Shown = present(m, format, width)._1
+
+  /**
+    * The pure number `v` as a cell with format `format` shows it, in at most `width` characters if a width is
+    * given, and why it isn't shown in the format's unit, if it can't be.
+    */
+  def shown(v: Eager, format: Format, width: Option[Int]): Shown = present(v, format, width)._1
+
+  /**
+    * The number that a cell with format `format` shows for the value `m`, before it is written: in the unit or
+    * units it is shown in, so 90 for ½𝛑 shown in degrees, 25 for ¼ as a percentage, and 200 for 2 m shown in cm.
+    */
+  def number(m: Measure, format: Format): Eager = present(m, format, None)._2
+
+  // The value `m` as it is shown, and the number shown.
+  private def present(m: Measure, format: Format, width: Option[Int]): (Shown, Eager) =
     val in = format.in.filter(_.nonEmpty)
-    if m.isPure then shown(m.number, format, width).copy(inNote = in.map(u => s"set to show in $u, but it has no units"))
+    if m.isPure then
+      val (shown, number) = present(m.number, format, width)
+      (shown.copy(inNote = in.map(u => s"set to show in $u, but it has no units")), number)
     else
       val (converted, inNote) = in.fold((m, None)) { u =>
         m.in(u).fold(why => (m, Some(s"set to show in $u, but $why")), (_, None))
       }
       val text = withSymbol(converted.number, s" ${converted.symbol}", format, width)
       val note = format.unit.filterNot(_ == DisplayUnit.Plain).map(unit => s"set to ${name(unit)}, but it is in ${m.symbol}")
-      Shown(text, note = note, inNote = inNote)
+      (Shown(text, note = note, inNote = inNote), converted.number)
 
-  /**
-    * The pure number `v` as a cell with format `format` shows it, in at most `width` characters if a width is
-    * given, and why it isn't shown in the format's unit, if it can't be.
-    */
-  def shown(v: Eager, format: Format, width: Option[Int]): Shown =
+  // The pure number `v` as it is shown, and the number shown.
+  private def present(v: Eager, format: Format, width: Option[Int]): (Shown, Eager) =
     val unit = format.unit.getOrElse(DisplayUnit.Plain)
     // The value in its own unit, as the format's can't apply to it, and why.
-    def as(reason: String) = Shown(plain(v, format, width), ownUnit(v), Some(s"set to ${name(unit)}, but $reason"))
+    def as(reason: String) = (Shown(plain(v, format, width), ownUnit(v), Some(s"set to ${name(unit)}, but $reason")), v)
     (unit, v) match {
-      case (DisplayUnit.Plain, _) => Shown(plain(v, format, width), ownUnit(v))
+      case (DisplayUnit.Plain, _) => (Shown(plain(v, format, width), ownUnit(v)), v)
       case (DisplayUnit.Percent, n: (WholeNumber | RationalNumber | Real)) =>
         // A percentage is always a decimal: 33.<3>%, never 100/3%.
         val decimal = format.copy(decimal = Some(true))
         val p = hundredfold(n)
         if plain(p, decimal, width).contains('%') then as("its uncertainty is already a percentage")
-        else Shown(withSymbol(p, unit.symbol, decimal, width), unit)
+        else (Shown(withSymbol(p, unit.symbol, decimal, width), unit), p)
       case (DisplayUnit.Percent, _) => as("not a pure number")
-      case (DisplayUnit.Radians, a: Angle) => Shown(plain(radians(a), format, width), unit)
-      case (DisplayUnit.Degrees, a: Angle) => Shown(withSymbol(degrees(a), unit.symbol, format, width), unit)
+      case (DisplayUnit.Radians, a: Angle) => (Shown(plain(radians(a), format, width), unit), radians(a))
+      case (DisplayUnit.Degrees, a: Angle) =>
+        val d = degrees(a)
+        (Shown(withSymbol(d, unit.symbol, format, width), unit), d)
       case (_, _) => as("not an angle")
     }
 

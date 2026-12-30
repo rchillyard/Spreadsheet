@@ -67,13 +67,24 @@ object Main:
           "Number Spreadsheet",
           span(cls("sheet-name"), child.text <-- sheetName.signal),
           versionField("Spreadsheet", Versions.spreadsheet),
-          versionField("Number", Versions.number)
+          versionField("Number", Versions.number),
+          exportLinks
         ),
         div(cls("bar"), span(cls("ref"), child.text <-- anchor.signal.map(_.name)), formula),
         formatBar,
         messageLine
       ),
       div(cls("grid-wrap"), grid(formula))
+    )
+
+  // Links that download the sheet's values as CSV: as each cell shows them, or as plain numbers.
+  private def exportLinks: HtmlElement =
+    span(
+      cls("export"),
+      "Export CSV: ",
+      a(href(url("export/shown")), title("Each cell as it is shown, in its format: to send to someone to read"), "as shown"),
+      " · ",
+      a(href(url("export/numbers")), title("Each number as a plain decimal, for another spreadsheet or program to calculate with"), "as numbers")
     )
 
   // A read-only field showing a version, labelled with what it is the version of.

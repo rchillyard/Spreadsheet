@@ -77,6 +77,26 @@ final case class Sheet private (name: String, inputs: Map[CellRef, String], form
   def cell(ref: CellRef): CellView = Sheet.Calculation(name, inputs, formatting).cell(ref, inputs.getOrElse(ref, ""))
 
   /**
+    * The text of each non-empty cell for an export (see [[Export]]): as it is shown, at full width whatever its
+    * column's width, or as a plain decimal. Text is written without its apostrophe, and a cell with an error as
+    * empty. A value with no plain decimal, or a sequence summarised in its cell, is written as it is shown.
+    */
+  def exported(values: Export.Values): Map[CellRef, String] =
+    val unbounded = formatting.copy(widths = Map.empty)
+    val calculation = Sheet.Calculation(name, inputs, unbounded)
+    val cells = copy(formatting = unbounded).view.cells
+    cells.flatMap { c =>
+      CellRef.parse(c.ref).map { ref =>
+        val number = values match {
+          case Export.Values.Numbers if c.error.isEmpty && !Sheet.isText(c.input) =>
+            calculation.value(ref).toOption.flatMap(m => Export.decimal(Display.number(m, unbounded.formatOf(ref))))
+          case _ => None
+        }
+        ref -> (if c.error.isDefined then "" else number.getOrElse(c.display))
+      }
+    }.toMap
+
+  /**
     * The cells that evaluate, for rendering as text with [[Spreadsheet]].
     */
   def spreadsheet: Spreadsheet =

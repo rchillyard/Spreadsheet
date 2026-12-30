@@ -183,6 +183,24 @@ CSV has no place for formats, so they are kept in a JSON file beside it: `budget
 If either file can't be read, the server won't start, so it never overwrites a file it didn't understand.
 Each save writes a temporary file and moves it into place, so a failed save leaves the old file whole.
 
+### Exporting
+
+The sheet's own file holds its formulas, which only this spreadsheet can evaluate. To send its values to
+someone else, use the header's **Export CSV** links, which download a CSV file of the values:
+
+- **as shown** (`showcase-shown.csv`): each cell as it is shown, in its format, but at full width, so no
+  value is cut to `######`. Number's notation is kept: `⅓`, `½𝛑`, `9.810(5)`, `67.65(41) m`. This is the one to
+  send to a colleague to read; another spreadsheet program will see these values as text.
+- **as numbers** (`showcase-numbers.csv`): each number as a plain decimal, which another program reads as a
+  number. It is the number the cell shows, in the unit or units it is shown in: ⅓ is `0.3333333333333333`,
+  ½𝛑 shown in degrees is `90`, `9.810(5)` is `9.81`, and `67.65(41) m` is `67.6514577348514`. Exactness,
+  uncertainty and units are lost. A whole number keeps all its digits.
+
+In both, text is written without its apostrophe and a cell with an error is left empty. A value with no
+plain decimal, such as `2i` or `∞`, and a sequence shown in its cell are written as they are shown, and the
+terms of a spilled sequence as numbers. The files are UTF-8, with a byte order mark so that Excel reads `𝛑`,
+`²` and `±` correctly.
+
 ## Structure
 
 The build is an sbt cross-project, because Number runs only on the JVM:
@@ -190,7 +208,7 @@ The build is an sbt cross-project, because Number runs only on the JVM:
 | Module | Platform | Contents |
 |--------|----------|----------|
 | `shared` | JVM and Scala.js | `Column`, `CellRef` and `CellRange` (`AB12`, `A1:C5`, `B:D`, `3:5`), `Format` and `Formatting`, `Csv`, and the JSON messages in `Api` |
-| `jvm` | JVM | `SpreadsheetServer` (ZIO HTTP), `Sheet` (cells and their values), `Measure` (a value and its units), `Display` (a value in its format and width), `Sequences` (cells that hold sequences), `ErrorLog`, `SheetFile` (CSV and format files), `Elements`, `Spreadsheet` (text rendering) |
+| `jvm` | JVM | `SpreadsheetServer` (ZIO HTTP), `Sheet` (cells and their values), `Measure` (a value and its units), `Display` (a value in its format and width), `Export` (values as CSV), `Sequences` (cells that hold sequences), `ErrorLog`, `SheetFile` (CSV and format files), `Elements`, `Spreadsheet` (text rendering) |
 | `js` | Scala.js | the browser UI, written with Laminar |
 
 The server holds one spreadsheet:
@@ -201,6 +219,8 @@ The server holds one spreadsheet:
   its first `terms`, for the browser to fit to the cell), the cells sequences spill into (each with
   `spilledFrom`, the cell that holds the sequence), and the formats and column
   widths. Every response tells the browser not to keep it, so a rebuilt UI is seen on the next reload.
+- `GET /api/export/shown` and `GET /api/export/numbers` download the values as CSV (see
+  [Exporting](#exporting)).
 - `PUT /api/cells/A1` with `{"input": "1/3"}` sets cell A1 (an empty input clears it).
 - `POST /api/formats` with `{"range": "B:B", "format": {"decimal": true}}` applies a format to a range;
   the settings it leaves out are not changed. `format` may have `decimal` (true or false), `style`

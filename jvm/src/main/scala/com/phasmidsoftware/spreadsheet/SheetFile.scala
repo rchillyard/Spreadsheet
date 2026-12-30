@@ -25,14 +25,20 @@ object SheetFile:
   /**
     * The sheet as CSV: a grid from A1 to its last non-empty row and column.
     */
-  def toCsv(sheet: Sheet): String =
-    if sheet.inputs.isEmpty then ""
+  def toCsv(sheet: Sheet): String = grid(sheet.inputs)
+
+  /**
+    * The text of some cells as CSV: a grid from A1 to the last row and column with text, empty cells blank.
+    */
+  def grid(cells: Map[CellRef, String]): String =
+    val written = cells.filter(_._2.nonEmpty)
+    if written.isEmpty then ""
     else
-      val rows = sheet.inputs.keys.map(_.row).max
-      val columns = sheet.inputs.keys.map(_.column.index).max
+      val rows = written.keys.map(_.row).max
+      val columns = written.keys.map(_.column.index).max
       Csv.write(
         for r <- 1 to rows yield
-          val row = for c <- 1 to columns yield sheet.inputs.getOrElse(CellRef(r, Column(c)), "")
+          val row = for c <- 1 to columns yield written.getOrElse(CellRef(r, Column(c)), "")
           row.reverse.dropWhile(_.isEmpty).reverse
       )
 

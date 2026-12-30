@@ -54,6 +54,17 @@ object SpreadsheetServer extends ZIOAppDefault:
     (Routes(
       Method.GET / Root -> Handler.fromResource("public/index.html"),
       Method.GET / Api.prefix / "sheet" -> handler(sheet.get.map(s => json(s.view))),
+      // The sheet's values as a CSV file to download: /api/export/shown or /api/export/numbers.
+      Method.GET / Api.prefix / "export" / string("values") -> handler { (how: String, _: Request) =>
+        Export.Values.parse(how) match {
+          case None => ZIO.succeed(badRequest(s"invalid export: $how (shown or numbers)"))
+          case Some(values) => sheet.get.map { s =>
+            Response.text(Export.csv(s, values))
+              .addHeader(Header.ContentType(MediaType.text.csv, charset = Some(java.nio.charset.StandardCharsets.UTF_8)))
+              .addHeader(Header.ContentDisposition.attachment(Export.fileName(s.name, values)))
+          }
+        }
+      },
       Method.PUT / Api.prefix / "cells" / string("ref") -> handler { (name: String, request: Request) =>
         CellRef.parse(name) match {
           case None => ZIO.succeed(badRequest(s"invalid cell name: $name"))
