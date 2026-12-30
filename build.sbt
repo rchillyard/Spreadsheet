@@ -10,7 +10,7 @@ import org.scalajs.linker.interface.ModuleSplitStyle
 
 ThisBuild / organization := "com.phasmidsoftware"
 
-ThisBuild / version := "0.1.1"
+ThisBuild / version := "0.1.2-SNAPSHOT"
 
 ThisBuild / scalaVersion := "3.9.0" // the current LTS
 
