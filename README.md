@@ -139,7 +139,7 @@ show it as decimals to see `3.280839895013123≈ ft`. Units that Number doesn't 
 something else (a length shown in `s`), and a pure number are shown as they are, and the reason is given
 when the cell is selected.
 
-Number reads and evaluates the units (`QuantityFormulaParser`, from Number 1.16.0).
+Number reads and evaluates the units (`QuantityFormulaParser`, from Number 1.16.0; sequences from 1.16.1).
 
 ### Sequences
 
