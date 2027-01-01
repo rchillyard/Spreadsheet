@@ -164,6 +164,17 @@ class FormatSpec extends AnyFlatSpec with Matchers {
     """{"rules":[],"widths":{"A1":8}}""".fromJson[Formatting].isLeft shouldBe true
     """{"rules":[],"widths":{"A":0}}""".fromJson[Formatting].isLeft shouldBe true
   }
+  it should "set header rows and columns, and keep them in JSON only when there are some" in {
+    val f = Formatting.empty.withHeaders(SheetHeaders(2, 1))
+    f.isEmpty shouldBe false
+    f.toJson shouldBe """{"rules":[],"widths":{},"headers":{"rows":2,"columns":1}}"""
+    f.toJson.fromJson[Formatting] shouldBe Right(f)
+    f.withHeaders(SheetHeaders.none) shouldBe Formatting.empty
+    Formatting.empty.toJson shouldBe """{"rules":[],"widths":{}}"""
+    an[IllegalArgumentException] should be thrownBy f.withHeaders(SheetHeaders(SheetHeaders.max + 1, 0))
+    an[IllegalArgumentException] should be thrownBy f.withHeaders(SheetHeaders(0, -1))
+    """{"rules":[],"widths":{},"headers":{"rows":-1,"columns":0}}""".fromJson[Formatting].isLeft shouldBe true
+  }
 
   extension (ref: CellRef) private def asRange: CellRange = CellRange.cell(ref)
 }

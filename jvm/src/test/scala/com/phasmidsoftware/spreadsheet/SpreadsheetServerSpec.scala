@@ -61,6 +61,14 @@ class SpreadsheetServerSpec extends AnyFlatSpec with Matchers {
     v.formatting.widths shouldBe Map(Column("B") -> 10, Column("C") -> 6, Column("D") -> 6)
     f.view(Request.put(url("columns/B/width"), Body.fromString(WidthUpdate(None).toJson))).formatting.widths.keySet shouldBe Set(Column("C"), Column("D"))
   }
+  it should "set the header rows and columns" in {
+    val f = Fixture()
+    f.view(Request.put(url("headers"), Body.fromString(SheetHeaders(2, 1).toJson))).formatting.headers shouldBe SheetHeaders(2, 1)
+    run(f.saved.get).map(_.formatting.headers) shouldBe Some(SheetHeaders(2, 1))
+    f.view(Request.put(url("headers"), Body.fromString(SheetHeaders.none.toJson))).formatting.headers shouldBe SheetHeaders.none
+    f.send(Request.put(url("headers"), Body.fromString(SheetHeaders(SheetHeaders.max + 1, 0).toJson)))._1 shouldBe Status.BadRequest
+    f.send(Request.put(url("headers"), Body.fromString("""{"rows":-1,"columns":0}""")))._1 shouldBe Status.BadRequest
+  }
   it should "refuse a bad request" in {
     val f = Fixture()
     f.send(Request.put(url("cells/A0"), Body.fromString(CellUpdate("1").toJson)))._1 shouldBe Status.BadRequest
