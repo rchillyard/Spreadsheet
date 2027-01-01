@@ -61,6 +61,13 @@ final case class Sheet private (name: String, inputs: Map[CellRef, String], form
   def withWidth(column: Column, width: Option[Int]): Sheet = copy(formatting = formatting.withWidth(column, width))
 
   /**
+    * This sheet with `headers` as its header rows and columns.
+    *
+    * @throws IllegalArgumentException if either is out of range.
+    */
+  def withHeaders(headers: SheetHeaders): Sheet = copy(formatting = formatting.withHeaders(headers))
+
+  /**
     * This sheet with all of `formatting` in place of its own.
     */
   def withFormatting(formatting: Formatting): Sheet = copy(formatting = formatting)

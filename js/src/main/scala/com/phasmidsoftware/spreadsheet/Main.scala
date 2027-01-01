@@ -22,6 +22,9 @@ import scala.util.{Failure, Success, Try}
   *
   * Drag the right edge of a column's letter to set its width, or double-click it to let the column fit its
   * contents again. Text in a column with a width wraps, and its row grows to fit.
+  *
+  * The bars stay at the top while the grid scrolls, and so do the sheet's header rows and columns, as many as
+  * "Header rows" and "columns" say.
   */
 object Main:
   private val minRows = 20
@@ -55,7 +58,9 @@ object Main:
 
   private def app: HtmlElement =
     val formula = formulaInput
+    // The page is the height of the window: the bars stay at the top, and the grid scrolls under them.
     div(
+      cls("page"),
       FetchStream.get(url("sheet")).recoverToTry --> (received(_)),
       requests.events.flatMapSwitch(_()) --> (received(_)),
       documentEvents(_.onMouseUp) --> { _ =>
@@ -71,7 +76,8 @@ object Main:
           span(cls("sheet-name"), child.text <-- sheetName.signal),
           versionField("Spreadsheet", Versions.spreadsheet),
           versionField("Number", Versions.number),
-          exportLinks
+          exportLinks,
+          headersField
         ),
         div(cls("bar"), span(cls("ref"), child.text <-- anchor.signal.map(_.name)), formula),
         formatBar,
@@ -88,6 +94,31 @@ object Main:
       a(href(url("export/shown")), title("Each cell as it is shown, in its format: to send to someone to read"), "as shown"),
       " · ",
       a(href(url("export/numbers")), title("Each number as a plain decimal, for another spreadsheet or program to calculate with"), "as numbers")
+    )
+
+  // How many of the first rows and columns stay in view while the rest of the grid scrolls: the sheet's headers.
+  private def headersField: HtmlElement =
+    val headers = formatting.signal.map(_.headers).distinct
+    def count(what: String, get: SheetHeaders => Int, set: (SheetHeaders, Int) => SheetHeaders): HtmlElement =
+      input(
+        typ("number"), minAttr("0"), maxAttr(SheetHeaders.max.toString),
+        title(s"How many of the first $what stay in view while the rest of the sheet scrolls: 0 for none."),
+        value <-- headers.map(get(_).toString),
+        inContext { field =>
+          onChange.mapToValue --> { v =>
+            val now = formatting.now().headers
+            v.trim.toIntOption.filter(n => n >= 0 && n <= SheetHeaders.max) match {
+              case Some(n) => if n != get(now) then setHeaders(set(now, n))
+              // Not a count the sheet can have: put back the one it has.
+              case None => field.ref.value = get(now).toString
+            }
+          }
+        }
+      )
+    span(
+      cls("headers"),
+      "Header rows", count("rows", _.rows, (h, n) => h.copy(rows = n)),
+      "columns", count("columns", _.columns, (h, n) => h.copy(columns = n))
     )
 
   // A read-only field showing a version, labelled with what it is the version of.
@@ -329,19 +360,55 @@ object Main:
       val columns = (refs.map(_.column.index + spareColumns) :+ minColumns :+ selected.column.index).max
       (rows, columns.min(Column.size))
     }.distinct
+    // The header rows and columns stick where they are drawn when the grid doesn't scroll (see index.html), so
+    // each must know how far it is from the top, or the left. They are measured whenever the grid changes size.
+    val observer = new dom.ResizeObserver((entries, _) => entries.foreach(e => placeHeaders(e.target.asInstanceOf[dom.html.Table])))
     table(
+      onMountUnmountCallback(c => observer.observe(c.thisNode.ref), _ => observer.disconnect()),
+      inContext(t => formatting.signal.map(_.headers).distinct --> (_ => dom.window.setTimeout(() => placeHeaders(t.ref.asInstanceOf[dom.html.Table]), 0))),
       children <-- size.map { (rows, columns) =>
-        val header = tr(th(cls("row")), (1 to columns).map(c => columnHeader(Column(c), formula)))
+        val header = tr(th(cls("row", "corner")), (1 to columns).map(c => columnHeader(Column(c), formula)))
         val body = (1 to rows).map(r => tr(rowHeader(r, formula), (1 to columns).map(c => cell(CellRef(r, Column(c)), formula))))
         header +: body
       }
     )
 
+  /**
+    * Set, on the grid, how far each header row sticks from the top (`--top-1`, `--top-2`, …) and each header
+    * column from the left (`--left-1`, …): below the column letters and the header rows above it, and to the
+    * right of the row numbers and the header columns before it.
+    */
+  private def placeHeaders(table: dom.html.Table): Unit =
+    val headers = formatting.now().headers
+    // Those that are no longer headers don't stick: a row number, which sticks to the left, would stick to the top too.
+    for i <- 1 to SheetHeaders.max do
+      if i > headers.rows then table.style.removeProperty(s"--top-$i")
+      if i > headers.columns then table.style.removeProperty(s"--left-$i")
+    val rows = (0 until table.rows.length).map(i => table.rows(i).asInstanceOf[dom.html.TableRow])
+    // NOTE sizes rather than positions: a header that has stuck is drawn away from where it would be.
+    rows.headOption.foreach { letters =>
+      val tops = rows.take(headers.rows).scanLeft(0.0)(_ + _.getBoundingClientRect().height).tail
+      tops.zipWithIndex.foreach((top, i) => table.style.setProperty(s"--top-${i + 1}", s"${top}px"))
+      val cells = (0 until letters.cells.length).map(i => letters.cells(i).asInstanceOf[dom.html.Element])
+      val lefts = cells.take(headers.columns).scanLeft(0.0)(_ + _.getBoundingClientRect().width).tail
+      lefts.zipWithIndex.foreach((left, i) => table.style.setProperty(s"--left-${i + 1}", s"${left}px"))
+    }
+
+  // Whether a row, or a column, is a header, and whether it is the last: a line below or beside it marks where the grid scrolls.
+  private def headerRow(row: Int): Seq[Modifier[HtmlElement]] =
+    val headers = formatting.signal.map(_.headers).distinct
+    Seq(cls("header-row") <-- headers.map(row <= _.rows), cls("last-header-row") <-- headers.map(row == _.rows))
+
+  private def headerColumn(column: Column): Seq[Modifier[HtmlElement]] =
+    val headers = formatting.signal.map(_.headers).distinct
+    Seq(cls("header-column") <-- headers.map(column.index <= _.columns), cls("last-header-column") <-- headers.map(column.index == _.columns))
+
   private def columnHeader(column: Column, formula: Input): HtmlElement =
     th(
       column.name,
       cls("in-range") <-- selection.signal.map(_.wholeColumns.exists(_.contains(column))),
-      styleAttr <-- widthStyle(column),
+      headerColumn(column),
+      styleAttr <-- widthStyle(column).map(_ + s"left: var(--left-${column.index});"),
       onMouseDown --> { e =>
         e.preventDefault()
         val from = if e.shiftKey then anchor.now().column else column
@@ -398,6 +465,8 @@ object Main:
       cls("row"),
       row.toString,
       cls("in-range") <-- selection.signal.map(_.wholeRows.exists((a, b) => a <= row && row <= b)),
+      headerRow(row),
+      styleAttr(s"top: var(--top-$row);"),
       onMouseDown --> { e =>
         e.preventDefault()
         val from = if e.shiftKey then anchor.now().row else row
@@ -427,7 +496,9 @@ object Main:
       cls("mono") <-- format.map(_.font.contains(FontFamily.Mono)),
       cls("bold") <-- format.map(_.bold.contains(true)),
       cls("italic") <-- format.map(_.italic.contains(true)),
-      styleAttr <-- widthStyle(ref.column),
+      headerRow(ref.row),
+      headerColumn(ref.column),
+      styleAttr <-- widthStyle(ref.column).map(_ + s"top: var(--top-${ref.row}); left: var(--left-${ref.column.index});"),
       title <-- view.map(_.flatMap(v => v.error.orElse(notes(v)).orElse(v.spilledFrom.map(spilledTip)).orElse(v.terms.map(termsTip))).getOrElse("")),
       onMountUnmountCallback(
         c => { element = Some(c.thisNode.ref); observer.observe(c.thisNode.ref) },
@@ -538,6 +609,9 @@ object Main:
 
   private def clearFormats(): Unit =
     send(FetchStream(_.DELETE, url(s"formats/${selection.now().name}")))
+
+  private def setHeaders(headers: SheetHeaders): Unit =
+    send(FetchStream.put(url("headers"), _.body(headers.toJson), json))
 
   private def setWidth(width: Option[Int]): Unit =
     selection.now().wholeColumns.flatMap(_.headOption).foreach(_ => setWidths(selection.now().name, width))

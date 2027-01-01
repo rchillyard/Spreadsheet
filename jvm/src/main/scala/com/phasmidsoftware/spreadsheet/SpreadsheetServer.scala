@@ -19,6 +19,8 @@ import java.nio.file.Paths
   *  - `DELETE /api/formats/A1:C5` clears the formats of a range, saves the sheet, and returns it.
   *  - `PUT /api/columns/B/width` with a [[Api.WidthUpdate]] sets column B's width, saves the sheet,
   *    and returns it. `PUT /api/columns/B:D/width` sets the width of B, C and D.
+  *  - `PUT /api/headers` with a [[SheetHeaders]] sets how many rows and columns stay in view as the grid
+  *    scrolls, saves the sheet, and returns it.
   *
   * The file is the first command-line argument, or `$SHEET_FILE`, or `sheet.csv`. The server reads it
   * when it starts, if it exists, and writes it after every change. If the file can't be read, the
@@ -91,6 +93,10 @@ object SpreadsheetServer extends ZIOAppDefault:
               case WidthUpdate(width) => change(s => cs.foldLeft(s)(_.withWidth(_, width)))
             }
         }
+      },
+      // NOTE the codec refuses headers out of range, so the body is a bad request rather than a failure.
+      Method.PUT / Api.prefix / "headers" -> handler { (request: Request) =>
+        body[SheetHeaders](request, "headers")(headers => change(_.withHeaders(headers)))
       }
     ).handleError(e => Response.internalServerError(Option(e.getMessage).getOrElse(e.toString))) ++
       Routes.serveResources(Path.empty, "public")) @@ Middleware.addHeader(Header.CacheControl.NoStore)

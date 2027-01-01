@@ -86,6 +86,15 @@ selected, dragging the edge of one of them sets them all. Double-click the edge 
 its contents again. Text in a column with a width wraps, and its row grows to fit; numbers are never
 wrapped, only shortened.
 
+### Header rows and columns
+
+The bars at the top (the formula bar, the format bar and the message line) stay in view however far the
+grid is scrolled. So can the sheet's own headings: **Header rows** and **columns**, at the top right, say
+how many of the first rows and columns stay put while the rest scrolls under them, as frozen panes do in
+other spreadsheets. A heavier line marks where they end. Each can be 0 (the default) to 20; the showcase
+has two header rows, its title and its column headings, and one header column, its labels. They are kept
+with the formats.
+
 ### Units
 
 A unit changes how a value is shown, not the value: a formula that refers to a cell shown in degrees
@@ -258,6 +267,8 @@ The server holds one spreadsheet:
 - `DELETE /api/formats/A1:C5` clears the formats of a range.
 - `PUT /api/columns/B/width` (or `/api/columns/B:D/width`) with `{"width": 12}` sets the width of
   columns; `{}` lets them fit their contents again.
+- `PUT /api/headers` with `{"rows": 2, "columns": 1}` sets how many rows and columns stay in view as the
+  grid scrolls.
 
 Each request that changes the sheet saves it and returns it as `GET` does.
 

@@ -247,17 +247,47 @@ object FormatRule:
   given JsonCodec[FormatRule] = DeriveJsonCodec.gen
 
 /**
-  * How a sheet is laid out: the formats applied to its cells, and the widths fixed for its columns.
+  * A sheet's header rows and columns: the first `rows` rows and the first `columns` columns, which stay in view
+  * while the rest of the grid scrolls under them, as a spreadsheet's frozen panes do.
+  */
+final case class SheetHeaders(rows: Int, columns: Int):
+
+  /**
+    * Why these can't be a sheet's headers, if they can't: each must be `0 .. SheetHeaders.max`.
+    */
+  def problem: Option[String] =
+    Option.when(rows < 0 || rows > SheetHeaders.max || columns < 0 || columns > SheetHeaders.max)(
+      s"header rows and columns must be 0 to ${SheetHeaders.max}: $rows, $columns")
+
+  /**
+    * Whether the sheet has no header rows or columns.
+    */
+  def isEmpty: Boolean = rows == 0 && columns == 0
+
+object SheetHeaders:
+  val none: SheetHeaders = SheetHeaders(0, 0)
+
+  /**
+    * The most header rows, or header columns, a sheet may have.
+    */
+  val max: Int = 20
+
+  given JsonCodec[SheetHeaders] = DeriveJsonCodec.gen[SheetHeaders].transformOrFail(h => h.problem.toLeft(h), identity)
+
+/**
+  * How a sheet is laid out: the formats applied to its cells, the widths fixed for its columns, and its
+  * header rows and columns.
   *
   * Formats are applied to ranges in turn, as they are in other spreadsheets: each setting of a cell
   * comes from the last rule that covers the cell and sets it. So that formatting the same cells over and
   * over doesn't pile up rules, a format applied to the range of the last rule is merged into it, and a
   * rule that a later one hides entirely is dropped.
   *
-  * @param rules  the formats, in the order they were applied.
-  * @param widths the width of each column that has one, in characters.
+  * @param rules   the formats, in the order they were applied.
+  * @param widths  the width of each column that has one, in characters.
+  * @param headers the rows and columns that stay in view while the rest of the grid scrolls.
   */
-final case class Formatting(rules: List[FormatRule], widths: Map[Column, Int]):
+final case class Formatting(rules: List[FormatRule], widths: Map[Column, Int], headers: SheetHeaders = SheetHeaders.none):
 
   /**
     * The format of the cell `ref`: every setting the rules give it, the later rules first.
@@ -300,9 +330,18 @@ final case class Formatting(rules: List[FormatRule], widths: Map[Column, Int]):
     copy(widths = width.fold(widths - column)(widths.updated(column, _)))
 
   /**
+    * This formatting with `headers` as its header rows and columns.
+    *
+    * @throws IllegalArgumentException if either is not in range `0 .. SheetHeaders.max`.
+    */
+  def withHeaders(headers: SheetHeaders): Formatting =
+    headers.problem.foreach(p => throw IllegalArgumentException(p))
+    copy(headers = headers)
+
+  /**
     * Whether nothing has been formatted.
     */
-  def isEmpty: Boolean = rules.isEmpty && widths.isEmpty
+  def isEmpty: Boolean = rules.isEmpty && widths.isEmpty && headers.isEmpty
 
 object Formatting:
   val empty: Formatting = Formatting(Nil, Map.empty)
@@ -312,8 +351,8 @@ object Formatting:
     */
   val maxWidth: Int = 100
 
-  // In JSON, a column's width is keyed by its name: {"B": 12}.
-  private final case class Surrogate(rules: List[FormatRule], widths: Map[String, Int])
+  // In JSON, a column's width is keyed by its name: {"B": 12}. A sheet with no headers leaves them out.
+  private final case class Surrogate(rules: List[FormatRule], widths: Map[String, Int], headers: Option[SheetHeaders] = None)
 
   private given JsonCodec[Surrogate] = DeriveJsonCodec.gen
 
@@ -323,6 +362,7 @@ object Formatting:
         if w < 1 || w > maxWidth then Left(s"column width must be 1 to $maxWidth: $w")
         else Column.parse(name).map(_ -> w).toRight(s"invalid column name: '$name'")
       }
-      columns.collectFirst { case Left(e) => e }.toLeft(Formatting(s.rules, columns.collect { case Right(cw) => cw }.toMap)),
-    f => Surrogate(f.rules, f.widths.map((c, w) => c.name -> w))
+      columns.collectFirst { case Left(e) => e }
+        .toLeft(Formatting(s.rules, columns.collect { case Right(cw) => cw }.toMap, s.headers.getOrElse(SheetHeaders.none))),
+    f => Surrogate(f.rules, f.widths.map((c, w) => c.name -> w), Option.unless(f.headers.isEmpty)(f.headers))
   )
