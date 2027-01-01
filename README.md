@@ -68,6 +68,8 @@ selection:
 | Fractions | **Auto** (`1.5`, `22/7`), **Fraction** (`3/2`) or **Decimal** (`3.<142857>`) |
 | ⅓ glyphs | whether a fraction with a glyph of its own is written with it: `⅓` or `1/3`. Number uses the glyph in every style, so turn this off to see `1/3` as `0.<3>` |
 | 1,000s | whether the digits of a whole number, and of the whole part of a decimal, are grouped in threes with commas: `18,446,744,073,709,551,617`, `1,234.5`. A value that doesn't fit its column with commas is shown without. A sequence's terms are never grouped, because commas separate them |
+| Font | the font the cells are drawn in: **sans-serif** (the default), **serif** or **monospace**. A number in a column with a width is always drawn monospaced, since the width is a number of characters of that font; its text is drawn in the font set |
+| Bold, Italic | whether the cells are drawn in bold, or in italic |
 | Unit | the unit values are shown in: **none**, **percent**, **radians**, **degrees**, or a currency, **dollars**, **pounds** or **euros**. See below |
 | Show in | the units a quantity is shown in, typed as in a formula: `ft/s²`, `km`, `N`. It is converted to them from its own. Leave empty for its own. See [Quantities](#quantities) |
 | Spill | how a cell that holds a sequence shows it: **none**, its first terms in the cell, or one term to a cell, **down** or **right**, for as many terms as the count beside it. See [Sequences](#sequences) |

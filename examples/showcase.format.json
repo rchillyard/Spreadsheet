@@ -90,6 +90,104 @@
         "unit" : "€",
         "commas" : true
       }
+    },
+    {
+      "range" : "D:D",
+      "format" : {
+        "italic" : true
+      }
+    },
+    {
+      "range" : "A1",
+      "format" : {
+        "font" : "serif",
+        "bold" : true
+      }
+    },
+    {
+      "range" : "2:2",
+      "format" : {
+        "bold" : true,
+        "italic" : false
+      }
+    },
+    {
+      "range" : "A4",
+      "format" : {
+        "bold" : true
+      }
+    },
+    {
+      "range" : "A15",
+      "format" : {
+        "bold" : true
+      }
+    },
+    {
+      "range" : "A25",
+      "format" : {
+        "bold" : true
+      }
+    },
+    {
+      "range" : "A34",
+      "format" : {
+        "bold" : true
+      }
+    },
+    {
+      "range" : "A53",
+      "format" : {
+        "bold" : true
+      }
+    },
+    {
+      "range" : "A72",
+      "format" : {
+        "bold" : true
+      }
+    },
+    {
+      "range" : "A97",
+      "format" : {
+        "bold" : true
+      }
+    },
+    {
+      "range" : "A106",
+      "format" : {
+        "bold" : true
+      }
+    },
+    {
+      "range" : "A113",
+      "format" : {
+        "bold" : true
+      }
+    },
+    {
+      "range" : "A121",
+      "format" : {
+        "bold" : true
+      }
+    },
+    {
+      "range" : "A124",
+      "format" : {
+        "bold" : true
+      }
+    },
+    {
+      "range" : "A135",
+      "format" : {
+        "bold" : true
+      }
+    },
+    {
+      "range" : "A146",
+      "format" : {
+        "bold" : true
+      }
     }
   ],
   "widths" : {

@@ -58,11 +58,21 @@
     td { min-width: 96px; text-align: right; cursor: cell; font-variant-numeric: tabular-nums; }
     td.selected { outline: 2px solid var(--accent); outline-offset: -2px; }
     td.in-range, th.in-range { background: var(--range); }
+    /* A cell's font, from its format. A number in a column with a width is in the monospaced font below,
+       whatever its format's font. */
+    td.serif { font-family: ui-serif, Georgia, "Times New Roman", serif; }
+    td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    td.bold { font-weight: 600; }
+    td.italic { font-style: italic; }
+    .bar.format label.bold { font-weight: 600; }
+    .bar.format label.italic { font-style: italic; }
     /* A column with a width is that many characters of this font wide, as Number counts them, so its
        numbers are in it. Its text is in the ordinary font, and wraps: the row grows to fit. */
     td.fixed, .measure { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     td.fixed { overflow: hidden; }
     td.fixed.text { font-family: inherit; white-space: normal; overflow-wrap: anywhere; }
+    td.fixed.text.serif { font-family: ui-serif, Georgia, "Times New Roman", serif; }
+    td.fixed.text.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     .measure { position: absolute; visibility: hidden; white-space: nowrap; font-size: 14px; }
     /* The right edge of a column's letter: drag it to set the column's width. */
     th .resize { position: absolute; top: 0; right: -4px; width: 8px; height: 100%; cursor: col-resize; z-index: 1; }
