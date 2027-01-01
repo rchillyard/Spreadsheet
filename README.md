@@ -139,22 +139,37 @@ show it as decimals to see `3.280839895013123≈ ft`. Units that Number doesn't 
 something else (a length shown in `s`), and a pure number are shown as they are, and the reason is given
 when the cell is selected.
 
-Number reads and evaluates the units (`QuantityFormulaParser`, from Number 1.16.0).
+Number reads and evaluates the units (`QuantityFormulaParser`, from Number 1.16.0; sequences from 1.16.1).
 
 ### Sequences
 
-A cell can hold a whole sequence (#2). It shows the first terms, as many as fit in its column, and
-computes no more than it shows:
+A cell can hold a whole sequence (#2), as Number's formula grammar reads it. It shows the first terms,
+as many as fit in its column, and computes no more than it shows:
 
 | Input | Shows |
 |-------|-------|
 | `primes` | 2, 3, 5, 7, 11, 13, 17, 19, … |
-| `fibonacci` | 0, 1, 1, 2, 3, 5, 8, 13, 21, … |
+| `fibonacci` | 1, 1, 2, 3, 5, 8, 13, 21, … |
 | `convergents(pi)` | 3, 22/7, 333/106, 355/113, … |
+| `convergents(3/7)` | 0, ½, 3/7 |
+| `take(primes, 5)` | 2, 3, 5, 7, 11 |
 
-`convergents` takes the continued fractions Number knows: `pi`, `e`, `phi`, `sqrt(2)`, `sqrt(3)` and
-`sqrt(19)`. Each term is shown in the cell's format, so in a decimal column the convergents show their
-digits settling. A sequence has no single value, so, as with text, a formula that refers to it can't be
+`convergents(x)` takes a rational x, whose continued fraction is finite, or one of the irrationals whose
+continued fractions Number knows: `pi`, `e`, `𝛗`, `sqrt(2)`, `sqrt(3)` and `sqrt(19)`. Each term is shown
+in the cell's format, so in a decimal column the convergents show their digits settling.
+
+A formula can take terms from a sequence. Terms are counted from 1, so `term(fibonacci, n)` is F(n):
+
+| Formula | Value |
+|---------|-------|
+| `term(primes, 10)` | 29, the tenth prime |
+| `sum(fibonacci, 10)` | 143, the sum of the first ten terms |
+| `convergent(pi, 4)` | 355/113, the same as `term(convergents(pi), 4)` |
+| `bound(convergents(pi), 4)` | how far the fourth convergent can be from 𝛑 |
+| `term(primes, 10) * 2 m` | 58 m: a term is a plain number, so it can carry units |
+
+The sequence can be in another cell: if A1 holds `primes`, `term(A1, 25)` is 97 and `take(A1, 8)` is a
+sequence of its own. A sequence has no single value, so arithmetic on it, such as `A1 + 1`, can't be
 evaluated.
 
 To give each term a cell of its own, set the cell's **Spill** to **down** or **right**, with a count:
@@ -162,10 +177,11 @@ the cell shows the first term, and the terms after it fall in the cells below it
 Those cells show the terms in their own formats, and formulas can refer to them as to any other cell,
 but nothing is typed or saved in them: the spill is a format of the cell that holds the sequence. A
 spill stops short of a cell that isn't empty, and the cell that holds the sequence says so; typing into
-a spilled cell stops the spill there.
+a spilled cell stops the spill there. A finite sequence stops where its terms end.
 
-These names are a first step: Number's formula grammar doesn't read sequences yet (Number#1101), so the
-server recognises them itself. Functions that take terms from a sequence are still to come.
+A cell whose sequence spills holds its first term, as the cells below it hold the others, so a formula that
+refers to it gets that term, not the sequence. A spill can't depend on a cell that it might spill into, so
+a sequence that spills can't refer to an empty cell.
 
 ## Files
 

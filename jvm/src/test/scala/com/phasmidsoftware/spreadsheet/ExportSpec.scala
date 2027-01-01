@@ -55,7 +55,7 @@ class ExportSpec extends AnyFlatSpec with Matchers {
     val s = sheet("A1" -> "primes", "A2" -> "fibonacci").formatted(CellRange.cell(CellRef("A1")), Format(spill = Some(Spill.Right(3))))
     val written = rows(s, Numbers)
     written.head shouldBe "2,3,5"
-    written(1) should startWith("\"0, 1, 1, 2, 3, 5")
+    written(1) should startWith("\"1, 1, 2, 3, 5")
   }
 
   it should "name the file for the sheet and the way values are written" in {
