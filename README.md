@@ -156,7 +156,9 @@ as many as fit in its column, and computes no more than it shows:
 
 `convergents(x)` takes a rational x, whose continued fraction is finite, or one of the irrationals whose
 continued fractions Number knows: `pi`, `e`, `𝛗`, `sqrt(2)`, `sqrt(3)` and `sqrt(19)`. Each term is shown
-in the cell's format, so in a decimal column the convergents show their digits settling.
+in the cell's format, so in a decimal column the convergents show their digits settling. To see more
+terms than fit, hover over the cell: its tip lists every term the browser has, about 200 characters'
+worth, such as the first 46 primes.
 
 A formula can take terms from a sequence. Terms are counted from 1, so `term(fibonacci, n)` is F(n):
 

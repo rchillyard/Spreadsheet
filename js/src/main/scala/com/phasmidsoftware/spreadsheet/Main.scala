@@ -370,7 +370,7 @@ object Main:
       cls("spilled") <-- view.map(_.exists(_.spilledFrom.isDefined)),
       cls("fixed") <-- formatting.signal.map(_.widthOf(ref.column).isDefined),
       styleAttr <-- widthStyle(ref.column),
-      title <-- view.map(_.flatMap(v => v.error.orElse(notes(v)).orElse(v.spilledFrom.map(spilledTip))).getOrElse("")),
+      title <-- view.map(_.flatMap(v => v.error.orElse(notes(v)).orElse(v.spilledFrom.map(spilledTip)).orElse(v.terms.map(termsTip))).getOrElse("")),
       onMountUnmountCallback(
         c => { element = Some(c.thisNode.ref); observer.observe(c.thisNode.ref) },
         _ => { element = None; observer.disconnect() }
@@ -414,6 +414,12 @@ object Main:
 
   // What a cell that a sequence spills into says of itself.
   private def spilledTip(anchor: String): String = s"a term of the sequence in $anchor: type here to stop the sequence short of this cell"
+
+  // The tip of a cell that holds a sequence: every term the browser has, which is more than the cell can usually show.
+  private def termsTip(terms: Terms): String =
+    val n = terms.shown.size
+    val what = if terms.more then s"the first $n terms" else if n == 1 then "its only term" else s"all $n terms"
+    s"$what: ${terms.summary(n)}"
 
   // How many terms a spill shows, or, for none, how many a new spill shows.
   private def spillCount(spill: Spill): Int = spill.count.getOrElse(10)
