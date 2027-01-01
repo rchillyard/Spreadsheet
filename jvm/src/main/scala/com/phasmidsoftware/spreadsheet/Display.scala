@@ -11,7 +11,11 @@ import com.phasmidsoftware.number.core.inner.{Notation, Rational, RationalStyle}
   * `###` where it can't. So a cell is rendered in its style first, and if that doesn't fit its column,
   * with `render(width, decimal)`, which uses Number's default style.
   *
-  * A value shown in a unit is converted to it, then shown in the same way, followed by the unit's symbol.
+  * A value shown in a unit is converted to it, then shown in the same way, followed by the unit's symbol. A currency
+  * is the exception: its symbol comes first, and the amount is rounded to cents, as `$1234.50`.
+  *
+  * With commas set, the digits of each whole number shown, and of the whole part of each decimal, are grouped in
+  * threes: `18,446,744,073,709,551,617`, `$1,234.50`. A value that doesn't fit its column with commas is shown without.
   * A value that has units of its own, from its formula, is shown with their symbol in the same way.
   * Number has its own forms for these units, a percentage `RationalNumber` and an `Angle` in degrees,
   * but `render(width, true)` ignores them (an angle of 90° is `1.570796326794897≈`), so they aren't used.
@@ -93,6 +97,15 @@ object Display:
         if plain(p, decimal, width).contains('%') then as("its uncertainty is already a percentage")
         else (Shown(withSymbol(p, unit.symbol, decimal, width), unit), p)
       case (DisplayUnit.Percent, _) => as("not a pure number")
+      case (currency, n: (WholeNumber | RationalNumber | Real)) if currency.isCurrency =>
+        val (amount, text) = money(n, currency, format.commas.contains(true))
+        width match {
+          case Some(w) if length(text) > w =>
+            val plainText = money(n, currency, false)._2
+            (Shown(if length(plainText) <= w then plainText else "#" * w, unit), amount)
+          case _ => (Shown(text, unit), amount)
+        }
+      case (currency, _) if currency.isCurrency => as("not a real number")
       case (DisplayUnit.Radians, a: Angle) => (Shown(plain(radians(a), format, width), unit), radians(a))
       case (DisplayUnit.Degrees, a: Angle) =>
         val d = degrees(a)
@@ -106,7 +119,30 @@ object Display:
     case DisplayUnit.Percent => "percent"
     case DisplayUnit.Radians => "radians"
     case DisplayUnit.Degrees => "degrees"
+    case DisplayUnit.Dollars => "dollars"
+    case DisplayUnit.Pounds => "pounds"
+    case DisplayUnit.Euros => "euros"
   }
+
+  /**
+    * The real number `n` as an amount of money: rounded to cents, half a cent away from zero, and written with
+    * the currency's symbol first and two decimal places, as `$1234.50` or `-£0.33`; with commas, `$1,234.50`.
+    *
+    * @return the amount, as the exact number of cents over 100, and how it is written.
+    */
+  def money(n: WholeNumber | RationalNumber | Real, currency: DisplayUnit, commas: Boolean): (Eager, String) =
+    val r = n match {
+      case w: WholeNumber => Rational(w.x)
+      case q: RationalNumber => q.r
+      case x: Real => x.value
+    }
+    // The nearest whole number of cents, rounding half a cent away from zero.
+    val hundredfold = r * Rational(100)
+    val cents = (hundredfold.n.abs * 2 + hundredfold.d) / (hundredfold.d * 2)
+    val negative = r.signum < 0 && cents != 0
+    val whole = (cents / 100).toString
+    val text = s"${if negative then "-" else ""}${currency.symbol}${if commas then group(whole) else whole}.${f"${(cents % 100).toInt}%02d"}"
+    (RationalNumber(Rational(if negative then -cents else cents, 100)), text)
 
   /**
     * The unit `v` is shown in when its format sets none: an angle's, radians unless it is in degrees,
@@ -147,6 +183,15 @@ object Display:
     * A value with no decimal, such as i, is shown as it is written, where that fits.
     */
   def plain(v: Eager, format: Format, width: Option[Int]): String =
+    val text = ungrouped(v, format, width)
+    if !format.commas.contains(true) then text
+    else
+      val withCommas = grouped(text)
+      if width.forall(length(withCommas) <= _) then withCommas
+      else text
+
+  // The value `v` as `plain` shows it, without commas.
+  private def ungrouped(v: Eager, format: Format, width: Option[Int]): String =
     if format.decimal.contains(true) then
       val w = width.getOrElse(decimalWidth)
       val decimal = v.render(w, true)
@@ -174,6 +219,40 @@ object Display:
     case FractionStyle.Fraction => RationalStyle.Fraction
     case FractionStyle.Decimal => RationalStyle.Decimal
   }
+
+  /**
+    * `text` with the digits of each whole number in it, and of the whole part of each decimal, grouped in threes
+    * with commas: `18446744073709551617` is `18,446,744,073,709,551,617`, `1234.5` is `1,234.5` and `-12345/7` is
+    * `-12,345/7`. Digits after a decimal point, in brackets, as in `3.<142857>` or `67.65(41)`, or in an exponent,
+    * as in `1.8*E+19`, are left as they are.
+    */
+  def grouped(text: String): String =
+    val b = new StringBuilder
+    var i = 0
+    while i < text.length do
+      if text.charAt(i).isDigit then
+        val end = text.indexWhere(c => !c.isDigit, i) match { case -1 => text.length; case j => j }
+        val digits = text.substring(i, end)
+        b.append(if startsWhole(text, i) then group(digits) else digits)
+        i = end
+      else
+        b.append(text.charAt(i))
+        i += 1
+    b.toString
+
+  // Whether the digits starting at `i` in `text` are a whole number, or the whole part of a decimal: not after a
+  // decimal point, an opening bracket or an exponent's E and sign.
+  private def startsWhole(text: String, i: Int): Boolean =
+    val before = if i > 0 then Some(text.charAt(i - 1)) else None
+    val twoBefore = if i > 1 then Some(text.charAt(i - 2)) else None
+    before match {
+      case Some('.' | '<' | '(' | '[' | 'E' | 'e') => false
+      case Some('+' | '-') => !twoBefore.exists(c => c == 'E' || c == 'e')
+      case _ => true
+    }
+
+  // A run of digits grouped in threes from the right: "1234567" is "1,234,567".
+  private def group(digits: String): String = digits.reverse.grouped(3).mkString(",").reverse
 
   // Characters, not UTF-16 units, as Number counts a width: 𝛑 is one character.
   private def length(s: String): Int = s.codePointCount(0, s.length)

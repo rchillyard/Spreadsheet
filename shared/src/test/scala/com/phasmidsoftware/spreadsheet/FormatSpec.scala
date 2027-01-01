@@ -35,8 +35,16 @@ class FormatSpec extends AnyFlatSpec with Matchers {
     Format(unit = Some(DisplayUnit.Degrees)).toJson shouldBe """{"unit":"°"}"""
     Format(unit = Some(DisplayUnit.Plain)).toJson shouldBe """{"unit":"none"}"""
     DisplayUnit.values.foreach(u => Format(unit = Some(u)).toJson.fromJson[Format] shouldBe Right(Format(unit = Some(u))))
+    Format(unit = Some(DisplayUnit.Euros)).toJson shouldBe """{"unit":"€"}"""
+    """{"unit":"£"}""".fromJson[Format] shouldBe Right(Format(unit = Some(DisplayUnit.Pounds)))
     """{"unit":"furlong"}""".fromJson[Format].isLeft shouldBe true
     """{"unit":""}""".fromJson[Format].isLeft shouldBe true
+  }
+  it should "write commas in JSON, and take them from the format under it" in {
+    Format(commas = Some(true)).toJson shouldBe """{"commas":true}"""
+    Format(decimal = Some(true)).over(Format(commas = Some(true))) shouldBe Format(decimal = Some(true), commas = Some(true))
+    Format(commas = Some(false)).hides(Format(commas = Some(true))) shouldBe true
+    Format.default.commas shouldBe Some(false)
   }
   it should "take its unit from the format under it, if it sets none" in {
     Format(decimal = Some(true)).over(Format(unit = Some(DisplayUnit.Percent))) shouldBe Format(decimal = Some(true), unit = Some(DisplayUnit.Percent))

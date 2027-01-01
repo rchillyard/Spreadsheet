@@ -139,4 +139,55 @@ class DisplaySpec extends AnyFlatSpec with Matchers {
     shown("2 m", percent) shouldBe Display.Shown("2 m", DisplayUnit.Plain, Some("set to percent, but it is in m"))
     shown("2 m", degrees).note shouldBe Some("set to degrees, but it is in m")
   }
+
+  private val commas = Format(commas = Some(true))
+  private val dollars = Format(unit = Some(DisplayUnit.Dollars))
+
+  behavior of "Display with commas"
+
+  it should "group the digits of a whole number in threes" in {
+    show("2^64 + 1", commas) shouldBe "18,446,744,073,709,551,617"
+    show("999", commas) shouldBe "999"
+    show("-1234567", commas) shouldBe "-1,234,567"
+  }
+  it should "group only the whole part of a decimal, and leave brackets and exponents alone" in {
+    show("12345/10", commas) shouldBe "1,234.5"
+    show("10000/7", commas.copy(style = Some(Decimal))) shouldBe "1,428.<571428>"
+    Display.grouped("1.844674407370955≈E+19") shouldBe "1.844674407370955≈E+19"
+    Display.grouped("12345.67(41)") shouldBe "12,345.67(41)"
+    Display.grouped("2.5*E-12345") shouldBe "2.5*E-12345"
+  }
+  it should "group a quantity, and a percentage" in {
+    show("1234 m", commas) shouldBe "1,234 m"
+    show("12345", commas.copy(unit = Some(DisplayUnit.Percent))) shouldBe "1,234,500%"
+  }
+  it should "leave out the commas where they wouldn't fit the column" in {
+    show("1234567", commas, Some(9)) shouldBe "1,234,567"
+    show("1234567", commas, Some(8)) shouldBe "1234567"
+  }
+
+  behavior of "Display in a currency"
+
+  it should "write the symbol first, and round to cents" in {
+    show("1234.5", dollars) shouldBe "$1234.50"
+    show("1/3", Format(unit = Some(DisplayUnit.Pounds))) shouldBe "£0.33"
+    show("2/3", Format(unit = Some(DisplayUnit.Euros))) shouldBe "€0.67"
+    show("12", dollars) shouldBe "$12.00"
+    show("-1/8", dollars) shouldBe "-$0.13"
+    show("-1/1000", dollars) shouldBe "$0.00"
+  }
+  it should "group the whole part with commas" in {
+    show("1234567.891", dollars.copy(commas = Some(true))) shouldBe "$1,234,567.89"
+  }
+  it should "say why a value that isn't real can't be money" in {
+    shown("2i", dollars).note shouldBe Some("set to dollars, but not a real number")
+    shown("2 m", dollars).note shouldBe Some("set to dollars, but it is in m")
+  }
+  it should "give the amount in cents as the number shown" in {
+    Display.number(Sheet.evaluate("1/3").toOption.get, dollars).render shouldBe "0.33"
+  }
+  it should "show # where the amount doesn't fit" in {
+    show("1234567", dollars.copy(commas = Some(true)), Some(12)) shouldBe "$1234567.00"
+    show("1234567", dollars, Some(5)) shouldBe "#####"
+  }
 }

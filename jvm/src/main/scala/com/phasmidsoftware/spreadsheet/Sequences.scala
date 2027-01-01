@@ -52,7 +52,9 @@ object Sequences:
     * characters, the widest a browser is likely to show, and no more than [[maxTerms]].
     */
   def terms(sequence: Sequence, format: Format): Terms =
-    val shown = numbers(sequence).take(maxTerms).map(Display.plain(_, format, None))
+    // Terms are separated by commas, so their digits aren't grouped with them: 1,346,269 would read as three terms.
+    val ungrouped = format.copy(commas = Some(false))
+    val shown = numbers(sequence).take(maxTerms).map(Display.plain(_, ungrouped, None))
     // The number of terms whose summary, with each one before it, is no wider than termsWidth; and one more.
     val widths = shown.map(length(_) + 2).scanLeft(0)(_ + _).tail
     val n = widths.takeWhile(_ <= termsWidth).size + 1
