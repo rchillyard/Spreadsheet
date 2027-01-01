@@ -34,6 +34,9 @@ Click a cell, type into the formula bar, and press Enter (to move down) or Tab (
 Escape abandons the edit. Start an input with an apostrophe to make it text, as in other spreadsheets:
 `'Total` shows `Total`.
 
+The grid always has ten empty rows below the last cell in use, and two empty columns to its right,
+so there is room to type; it grows as you fill it.
+
 ### The showcase
 
 `examples/showcase.csv` shows off Number in a sheet, with examples drawn from its worksheets: fractions
