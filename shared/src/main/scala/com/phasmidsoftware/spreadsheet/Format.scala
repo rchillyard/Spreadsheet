@@ -32,6 +32,35 @@ object FractionStyle:
   )
 
 /**
+  * The family of font a cell is drawn in. A number in a column with a width is always drawn in the monospaced font,
+  * whatever its format's font, since the column's width is a number of that font's characters.
+  */
+enum FontFamily:
+  /**
+    * The ordinary font of the page, without serifs. The default.
+    */
+  case Sans
+
+  /**
+    * A font with serifs.
+    */
+  case Serif
+
+  /**
+    * A monospaced font, whose characters are all one width.
+    */
+  case Mono
+
+object FontFamily:
+  /**
+    * A font family is written in JSON as its name in lower case.
+    */
+  given JsonCodec[FontFamily] = JsonCodec.string.transformOrFail(
+    s => values.find(_.toString.equalsIgnoreCase(s)).toRight(s"invalid font: '$s'"),
+    _.toString.toLowerCase
+  )
+
+/**
   * The unit a value is shown in. It changes how the value is shown, not the value: a formula that refers
   * to a cell shown in degrees sees the same angle as before.
   *
@@ -165,18 +194,23 @@ object Spill:
   * @param spill   how a sequence is shown: as a summary in its cell, or one term to a cell, down or to the right.
   * @param commas  whether the digits of a whole number, or of the whole part of a decimal, are grouped in threes with
   *                commas: `18,446,744,073,709,551,617`, `1,234.5`.
+  * @param font    the family of font the cell is drawn in. Like bold and italic, it changes how the cell is drawn,
+  *                not what it shows.
+  * @param bold    whether the cell is drawn in bold.
+  * @param italic  whether the cell is drawn in italic.
   * @param in      the units a quantity is shown in, as Number's units grammar writes them (`ft/s²`), converted to
   *                them from its own; empty for its own units. Like `unit`, it changes how the value is shown, not
   *                the value. Units that Number can't read, or that measure something else, are noted on the cell.
   */
-final case class Format(decimal: Option[Boolean] = None, style: Option[FractionStyle] = None, vulgar: Option[Boolean] = None, unit: Option[DisplayUnit] = None, spill: Option[Spill] = None, in: Option[String] = None, commas: Option[Boolean] = None):
+final case class Format(decimal: Option[Boolean] = None, style: Option[FractionStyle] = None, vulgar: Option[Boolean] = None, unit: Option[DisplayUnit] = None, spill: Option[Spill] = None, in: Option[String] = None, commas: Option[Boolean] = None,
+                        font: Option[FontFamily] = None, bold: Option[Boolean] = None, italic: Option[Boolean] = None):
 
   /**
     * This format, with any setting it leaves unset taken from `under`.
     */
   def over(under: Format): Format =
     Format(decimal.orElse(under.decimal), style.orElse(under.style), vulgar.orElse(under.vulgar), unit.orElse(under.unit), spill.orElse(under.spill), in.orElse(under.in),
-      commas.orElse(under.commas))
+      commas.orElse(under.commas), font.orElse(under.font), bold.orElse(under.bold), italic.orElse(under.italic))
 
   /**
     * Whether this format sets every setting that `that` sets, so that `that` makes no difference under it.
@@ -184,7 +218,8 @@ final case class Format(decimal: Option[Boolean] = None, style: Option[FractionS
   def hides(that: Format): Boolean =
     (that.decimal.isEmpty || decimal.isDefined) && (that.style.isEmpty || style.isDefined) &&
       (that.vulgar.isEmpty || vulgar.isDefined) && (that.unit.isEmpty || unit.isDefined) && (that.spill.isEmpty || spill.isDefined) &&
-      (that.in.isEmpty || in.isDefined) && (that.commas.isEmpty || commas.isDefined)
+      (that.in.isEmpty || in.isDefined) && (that.commas.isEmpty || commas.isDefined) &&
+      (that.font.isEmpty || font.isDefined) && (that.bold.isEmpty || bold.isDefined) && (that.italic.isEmpty || italic.isDefined)
 
   /**
     * Whether this format sets nothing.
@@ -197,7 +232,8 @@ object Format:
   /**
     * Every setting at Number's default: the format a cell has when nothing has been applied to it.
     */
-  val default: Format = Format(Some(false), Some(FractionStyle.Auto), Some(true), Some(DisplayUnit.Plain), Some(Spill.Summary), Some(""), Some(false))
+  val default: Format = Format(Some(false), Some(FractionStyle.Auto), Some(true), Some(DisplayUnit.Plain), Some(Spill.Summary), Some(""), Some(false),
+    Some(FontFamily.Sans), Some(false), Some(false))
 
   // The units a quantity is shown in are trimmed, so that " ft " and "ft" are one setting.
   given JsonCodec[Format] = DeriveJsonCodec.gen[Format].transform(f => f.copy(in = f.in.map(_.trim)), identity)

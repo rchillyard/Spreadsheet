@@ -46,6 +46,15 @@ class FormatSpec extends AnyFlatSpec with Matchers {
     Format(commas = Some(false)).hides(Format(commas = Some(true))) shouldBe true
     Format.default.commas shouldBe Some(false)
   }
+  it should "write its font, bold and italic in JSON, and take them from the format under it" in {
+    Format(font = Some(FontFamily.Serif), bold = Some(true)).toJson shouldBe """{"font":"serif","bold":true}"""
+    """{"font":"MONO","italic":true}""".fromJson[Format] shouldBe Right(Format(font = Some(FontFamily.Mono), italic = Some(true)))
+    """{"font":"comic"}""".fromJson[Format].isLeft shouldBe true
+    Format(bold = Some(true)).over(Format(font = Some(FontFamily.Serif), bold = Some(false))) shouldBe Format(font = Some(FontFamily.Serif), bold = Some(true))
+    Format(italic = Some(false)).hides(Format(italic = Some(true))) shouldBe true
+    Format(bold = Some(true)).hides(Format(font = Some(FontFamily.Mono))) shouldBe false
+    (Format.default.font, Format.default.bold, Format.default.italic) shouldBe (Some(FontFamily.Sans), Some(false), Some(false))
+  }
   it should "take its unit from the format under it, if it sets none" in {
     Format(decimal = Some(true)).over(Format(unit = Some(DisplayUnit.Percent))) shouldBe Format(decimal = Some(true), unit = Some(DisplayUnit.Percent))
     Format(unit = Some(DisplayUnit.Degrees)).hides(Format(unit = Some(DisplayUnit.Percent))) shouldBe true

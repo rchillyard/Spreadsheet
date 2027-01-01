@@ -177,6 +177,33 @@ object Main:
         " 1,000s"
       ),
       label(
+        "Font ",
+        title("The font the cells are drawn in. A number in a column with a width is always monospaced, to fit the width."),
+        select(
+          FontFamily.values.toSeq.map(f => option(value(f.toString.toLowerCase), fontName(f))),
+          value <-- current.map(_.font.getOrElse(FontFamily.Sans).toString.toLowerCase),
+          onChange.mapToValue --> (v => applyFormat(Format(font = FontFamily.values.find(_.toString.equalsIgnoreCase(v)))))
+        )
+      ),
+      label(
+        cls("bold"),
+        input(
+          typ("checkbox"),
+          checked <-- current.map(_.bold.contains(true)),
+          onChange.mapToChecked --> (b => applyFormat(Format(bold = Some(b))))
+        ),
+        " Bold"
+      ),
+      label(
+        cls("italic"),
+        input(
+          typ("checkbox"),
+          checked <-- current.map(_.italic.contains(true)),
+          onChange.mapToChecked --> (b => applyFormat(Format(italic = Some(b))))
+        ),
+        " Italic"
+      ),
+      label(
         "Unit ",
         // Greyed, but still usable, when the selected cell's value can't be shown in its unit.
         cls("noted") <-- unitNote.map(_.isDefined),
@@ -247,6 +274,13 @@ object Main:
 
   // Why a cell is shown otherwise than its format asks, if it is: its unit's note and its units' note, together.
   private def notes(v: CellView): Option[String] = Option((v.note ++ v.inNote).mkString("; ")).filter(_.nonEmpty)
+
+  // How the format bar names a font family.
+  private def fontName(f: FontFamily): String = f match {
+    case FontFamily.Sans => "sans-serif"
+    case FontFamily.Serif => "serif"
+    case FontFamily.Mono => "monospace"
+  }
 
   // How the format bar names a unit.
   private def unitName(u: DisplayUnit): String = u match {
@@ -375,6 +409,7 @@ object Main:
 
   private def cell(ref: CellRef, formula: Input): HtmlElement =
     val view = cells.signal.map(_.get(ref.name))
+    val format = formatting.signal.map(_.formatOf(ref)).distinct
     // The width of the cell's contents, in pixels, kept up to date while it is shown: a sequence fits its terms to it.
     val contentWidth: Var[Double] = Var(0)
     var element: Option[dom.html.Element] = None
@@ -388,6 +423,10 @@ object Main:
       cls("noted") <-- view.map(_.flatMap(notes).isDefined),
       cls("spilled") <-- view.map(_.exists(_.spilledFrom.isDefined)),
       cls("fixed") <-- formatting.signal.map(_.widthOf(ref.column).isDefined),
+      cls("serif") <-- format.map(_.font.contains(FontFamily.Serif)),
+      cls("mono") <-- format.map(_.font.contains(FontFamily.Mono)),
+      cls("bold") <-- format.map(_.bold.contains(true)),
+      cls("italic") <-- format.map(_.italic.contains(true)),
       styleAttr <-- widthStyle(ref.column),
       title <-- view.map(_.flatMap(v => v.error.orElse(notes(v)).orElse(v.spilledFrom.map(spilledTip)).orElse(v.terms.map(termsTip))).getOrElse("")),
       onMountUnmountCallback(
