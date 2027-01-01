@@ -26,6 +26,9 @@ import scala.util.{Failure, Success, Try}
 object Main:
   private val minRows = 20
   private val minColumns = 8
+  // The empty rows and columns drawn beyond the last cell in use, so that there is always room to type.
+  private val spareRows = 10
+  private val spareColumns = 2
 
   // The sheet as last returned by the server, keyed by cell name ("A1").
   private val cells: Var[Map[String, CellView]] = Var(Map.empty)
@@ -272,9 +275,13 @@ object Main:
     for column <- v.errorColumn if v.error.isDefined yield Fault.split(v.input, column)
 
   private def grid(formula: Input): HtmlElement =
-    val size: Signal[(Int, Int)] = cells.signal.map { cs =>
-      val refs = cs.keys.flatMap(CellRef.parse)
-      ((refs.map(_.row) ++ Seq(minRows)).max, (refs.map(_.column.index) ++ Seq(minColumns)).max)
+    // The grid reaches past the last cell in use by spareRows and spareColumns, and always holds the selected cell,
+    // so that Enter or Tab at its edge moves into a cell that is drawn.
+    val size: Signal[(Int, Int)] = cells.signal.combineWith(anchor.signal).map { (cs, selected) =>
+      val refs = cs.keys.flatMap(CellRef.parse).toSeq
+      val rows = (refs.map(_.row + spareRows) :+ minRows :+ selected.row).max
+      val columns = (refs.map(_.column.index + spareColumns) :+ minColumns :+ selected.column.index).max
+      (rows, columns.min(Column.size))
     }.distinct
     table(
       children <-- size.map { (rows, columns) =>
