@@ -7,7 +7,7 @@
 'One tenth plus two tenths,0.1 + 0.2,B7,'a Double gives 0.30000000000000004
 'A fraction with no short decimal,22/7,B8,'exact as 22/7; as a decimal it repeats
 'Five twelfths,3/4 - 1/3,B9
-'Two to the hundredth,2^100,B10,'integers have no limit
+'One plus two to the sixty-fourth,2^64 + 1,B10,'integers have no limit
 'Division by zero,1/0,B11
 'Minus one over zero,-1/0,B12
 "'A repeating decimal, typed",3.<142857>,B13,'read back as 22/7 exactly
@@ -142,3 +142,9 @@
 'The 25th prime,"term(B107, 25)",,'B107 holds the primes: a formula can take terms from a cell's sequence
 'Its first eight,"take(B107, 8)",,'and take some of them: a sequence again
 'A term with units,"term(primes, 10) * 2 m",,"'a term is a plain number, so it can carry units"
+
+"'Money: shown in a currency, rounded to cents"
+'A price,1234.5,B147,"'in dollars; C adds commas. The value is still 1234.5"
+'A third of a pound,1/3,B148,'£0.33 in the cell; ⅓ to a formula
+'Three thirds,B148 * 3,B149,"'exactly 1, though three £0.33 make £0.99"
+'A million euros over seven,1000000/7,B150,'rounded half a cent away from zero

@@ -59,6 +59,37 @@
       "format" : {
         "in" : "ft/s²"
       }
+    },
+    {
+      "range" : "B10",
+      "format" : {
+        "commas" : true
+      }
+    },
+    {
+      "range" : "B147:C147",
+      "format" : {
+        "unit" : "$"
+      }
+    },
+    {
+      "range" : "C147",
+      "format" : {
+        "commas" : true
+      }
+    },
+    {
+      "range" : "B148:C149",
+      "format" : {
+        "unit" : "£"
+      }
+    },
+    {
+      "range" : "B150:C150",
+      "format" : {
+        "unit" : "€",
+        "commas" : true
+      }
     }
   ],
   "widths" : {

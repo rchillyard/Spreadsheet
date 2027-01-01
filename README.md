@@ -67,7 +67,8 @@ selection:
 | Show | **exactly**, as Number writes the value (`⅓`, `½𝛑`, `√2`), or **as decimals** (`0.<3>`, `1.571*`). A fraction is an exact decimal, its repeating digits in angle brackets, where that fits; otherwise it is approximate |
 | Fractions | **Auto** (`1.5`, `22/7`), **Fraction** (`3/2`) or **Decimal** (`3.<142857>`) |
 | ⅓ glyphs | whether a fraction with a glyph of its own is written with it: `⅓` or `1/3`. Number uses the glyph in every style, so turn this off to see `1/3` as `0.<3>` |
-| Unit | the unit values are shown in: **none**, **percent**, **radians** or **degrees**. See below |
+| 1,000s | whether the digits of a whole number, and of the whole part of a decimal, are grouped in threes with commas: `18,446,744,073,709,551,617`, `1,234.5`. A value that doesn't fit its column with commas is shown without. A sequence's terms are never grouped, because commas separate them |
+| Unit | the unit values are shown in: **none**, **percent**, **radians**, **degrees**, or a currency, **dollars**, **pounds** or **euros**. See below |
 | Show in | the units a quantity is shown in, typed as in a formula: `ft/s²`, `km`, `N`. It is converted to them from its own. Leave empty for its own. See [Quantities](#quantities) |
 | Spill | how a cell that holds a sequence shows it: **none**, its first terms in the cell, or one term to a cell, **down** or **right**, for as many terms as the count beside it. See [Sequences](#sequences) |
 | Width | for whole columns only: the column's width in characters. Values are fitted to it, and `######` shows that one doesn't fit, as in other spreadsheets. Leave it empty to let the column fit its contents |
@@ -96,6 +97,10 @@ so if another unit is set.
 | percent | hundredths, always as a decimal: ⅓ is `33.<3>%`, 0.0625 is `6.25%` | pure numbers: whole, rational or real |
 | radians | the angle as a multiple of 𝛑: `½𝛑` | angles |
 | degrees | the angle in degrees: ½𝛑 is `90°`, 𝛑/7 is `180/7°` | angles |
+| dollars, pounds, euros | an amount of money, rounded to cents, with the symbol first: 1234.5 is `$1234.50`, or `$1,234.50` with 1,000s; ⅓ is `£0.33` | pure numbers: whole, rational or real |
+
+A currency only changes how a value is shown, as the other units do: a cell showing `£0.33` still holds ⅓,
+and a formula that refers to it gets ⅓. The Export as numbers writes the amount shown, 0.33.
 
 With no unit set, a value is shown in its own: an angle in radians, anything else with none. The Unit
 menu shows which. A value that a unit doesn't apply to, such as 2 in degrees or √2 as a percentage, is

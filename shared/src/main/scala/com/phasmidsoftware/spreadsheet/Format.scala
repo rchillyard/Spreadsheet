@@ -38,7 +38,7 @@ object FractionStyle:
   * These units are for pure numbers and angles. A quantity, a value with units of its own such as `9.81 m/s²`,
   * is shown in those, or in the units its format's `in` gives.
   *
-  * @param symbol how the unit is written after a value, and in JSON.
+  * @param symbol how the unit is written with a value, and in JSON: after it, or, for a currency, before it.
   */
 enum DisplayUnit(val symbol: String):
   /**
@@ -60,6 +60,26 @@ enum DisplayUnit(val symbol: String):
     * An angle in degrees: ½𝛑 is `90°`.
     */
   case Degrees extends DisplayUnit("°")
+
+  /**
+    * An amount of money in US dollars: a real number, rounded to cents, after the symbol: `$1234.50`.
+    */
+  case Dollars extends DisplayUnit("$")
+
+  /**
+    * An amount of money in pounds sterling: `£1234.50`.
+    */
+  case Pounds extends DisplayUnit("£")
+
+  /**
+    * An amount of money in euros: `€1234.50`.
+    */
+  case Euros extends DisplayUnit("€")
+
+  /**
+    * Whether this unit is a currency, written before the value, which is rounded to cents.
+    */
+  def isCurrency: Boolean = this == Dollars || this == Pounds || this == Euros
 
 object DisplayUnit:
   /**
@@ -143,17 +163,20 @@ object Spill:
   *                NOTE Number uses the glyph in every style, so turn this off to see 1/3 as 0.<3>.
   * @param unit    the unit the value is shown in.
   * @param spill   how a sequence is shown: as a summary in its cell, or one term to a cell, down or to the right.
+  * @param commas  whether the digits of a whole number, or of the whole part of a decimal, are grouped in threes with
+  *                commas: `18,446,744,073,709,551,617`, `1,234.5`.
   * @param in      the units a quantity is shown in, as Number's units grammar writes them (`ft/s²`), converted to
   *                them from its own; empty for its own units. Like `unit`, it changes how the value is shown, not
   *                the value. Units that Number can't read, or that measure something else, are noted on the cell.
   */
-final case class Format(decimal: Option[Boolean] = None, style: Option[FractionStyle] = None, vulgar: Option[Boolean] = None, unit: Option[DisplayUnit] = None, spill: Option[Spill] = None, in: Option[String] = None):
+final case class Format(decimal: Option[Boolean] = None, style: Option[FractionStyle] = None, vulgar: Option[Boolean] = None, unit: Option[DisplayUnit] = None, spill: Option[Spill] = None, in: Option[String] = None, commas: Option[Boolean] = None):
 
   /**
     * This format, with any setting it leaves unset taken from `under`.
     */
   def over(under: Format): Format =
-    Format(decimal.orElse(under.decimal), style.orElse(under.style), vulgar.orElse(under.vulgar), unit.orElse(under.unit), spill.orElse(under.spill), in.orElse(under.in))
+    Format(decimal.orElse(under.decimal), style.orElse(under.style), vulgar.orElse(under.vulgar), unit.orElse(under.unit), spill.orElse(under.spill), in.orElse(under.in),
+      commas.orElse(under.commas))
 
   /**
     * Whether this format sets every setting that `that` sets, so that `that` makes no difference under it.
@@ -161,7 +184,7 @@ final case class Format(decimal: Option[Boolean] = None, style: Option[FractionS
   def hides(that: Format): Boolean =
     (that.decimal.isEmpty || decimal.isDefined) && (that.style.isEmpty || style.isDefined) &&
       (that.vulgar.isEmpty || vulgar.isDefined) && (that.unit.isEmpty || unit.isDefined) && (that.spill.isEmpty || spill.isDefined) &&
-      (that.in.isEmpty || in.isDefined)
+      (that.in.isEmpty || in.isDefined) && (that.commas.isEmpty || commas.isDefined)
 
   /**
     * Whether this format sets nothing.
@@ -174,7 +197,7 @@ object Format:
   /**
     * Every setting at Number's default: the format a cell has when nothing has been applied to it.
     */
-  val default: Format = Format(Some(false), Some(FractionStyle.Auto), Some(true), Some(DisplayUnit.Plain), Some(Spill.Summary), Some(""))
+  val default: Format = Format(Some(false), Some(FractionStyle.Auto), Some(true), Some(DisplayUnit.Plain), Some(Spill.Summary), Some(""), Some(false))
 
   // The units a quantity is shown in are trimmed, so that " ft " and "ft" are one setting.
   given JsonCodec[Format] = DeriveJsonCodec.gen[Format].transform(f => f.copy(in = f.in.map(_.trim)), identity)

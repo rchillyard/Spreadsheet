@@ -168,6 +168,15 @@ object Main:
         " ⅓ glyphs"
       ),
       label(
+        title("Group the digits of whole numbers in threes with commas: 1,234,567 and $1,234.50."),
+        input(
+          typ("checkbox"),
+          checked <-- current.map(_.commas.contains(true)),
+          onChange.mapToChecked --> (b => applyFormat(Format(commas = Some(b))))
+        ),
+        " 1,000s"
+      ),
+      label(
         "Unit ",
         // Greyed, but still usable, when the selected cell's value can't be shown in its unit.
         cls("noted") <-- unitNote.map(_.isDefined),
@@ -245,6 +254,9 @@ object Main:
     case DisplayUnit.Percent => "percent (%)"
     case DisplayUnit.Radians => "radians"
     case DisplayUnit.Degrees => "degrees (°)"
+    case DisplayUnit.Dollars => "dollars ($)"
+    case DisplayUnit.Pounds => "pounds (£)"
+    case DisplayUnit.Euros => "euros (€)"
   }
 
   private def messageLine: HtmlElement =
